@@ -1,0 +1,17 @@
+{
+  "port": 8765,
+  "token": "",
+  "tabs": ["present", "pad", "media", "mouse", "sounds"],
+  "default": {
+    "keys": { "next": "right", "prev": "left", "blackout": "b", "start": "f5", "stop": "esc" },
+    "pad": [
+      { "label": "Next slide", "action": "next" },
+      { "label": "Previous slide", "action": "prev" },
+      { "label": "Blackout", "action": "blackout" },
+      { "label": "Start slideshow", "action": "start" }
+    ]
+  },
+  "apps": {},
+  "devices": {},
+  "sounds": []
+}

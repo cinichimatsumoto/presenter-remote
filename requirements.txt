@@ -1,0 +1,9 @@
+aiohttp
+pynput
+qrcode
+pywebview
+pystray
+Pillow
+psutil; sys_platform == "win32"
+winsdk; sys_platform == "win32"
+pycaw; sys_platform == "win32"

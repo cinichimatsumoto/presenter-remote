@@ -1,0 +1,11 @@
+config.json
+sounds/
+update/
+host.log
+__pycache__/
+build/
+dist/
+repo.txt
+icon.png
+icon.ico
+icon.icns

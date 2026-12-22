@@ -31,7 +31,8 @@ def data_dir():  # settings, sounds and log live here, so updates never touch th
 DATA = data_dir()
 CFG = DATA / "config.json"
 kb, mouse = Keyboard(), Mouse()
-CLIENTS, SEEN = {}, set()
+CLIENTS, LOCKS, SEEN = {}, {}, {}  # SEEN: app key -> name as the system shows it
+OWN = {"presenterremote", "presenter remote", "python", "pythonw"}
 TABS = ("present", "pad", "media", "mouse", "sounds")
 SOUNDS = DATA / "sounds"
 AUDIO = {".mp3", ".wav"}
@@ -70,6 +71,7 @@ def load():
     cfg.setdefault("apps", {})
     cfg.setdefault("devices", {})
     cfg.setdefault("sounds", [])
+    cfg.setdefault("global_pad", [])
     if not cfg.get("token"):
         cfg["token"] = secrets.token_urlsafe(12)
         changed = True
@@ -96,11 +98,13 @@ def clean(d, old):
            "devices": {i: {"name": str(v.get("name", "Phone"))[:30], "tabs": [t for t in v.get("tabs", []) if t in TABS]}
                        for i, v in d.get("devices", {}).items() if i in old["devices"]},
            "default": {"keys": keys(d["default"]["keys"]), "pad": pad(d["default"]["pad"])}, "apps": {},
-           "sounds": [{**snd[s["id"]], "name": str(s.get("name", "Sound")).strip()[:40] or "Sound"} for s in d.get("sounds", []) if s.get("id") in snd]}
+           "sounds": [{**snd[s["id"]], "name": str(s.get("name", "Sound")).strip()[:40] or "Sound"} for s in d.get("sounds", []) if s.get("id") in snd],
+           "global_pad": [b for b in pad(d.get("global_pad", [])) if "action" not in b]}
     for n, p in d["apps"].items():
         n = str(n).lower().strip()
         if n:
-            out["apps"][n] = {"keys": keys(p.get("keys", {})), **({"pad": pad(p["pad"])} if "pad" in p else {})}
+            out["apps"][n] = {"keys": keys(p.get("keys", {})), **({"pad": pad(p["pad"])} if "pad" in p else {}),
+                              **({"name": str(p["name"]).strip()[:30]} if str(p.get("name", "")).strip() else {})}
     return out
 
 
@@ -117,6 +121,81 @@ def press(combo):
     finally:
         for m in reversed(mods):
             kb.release(m)
+
+
+# ---------- switching to a locked app ----------
+def win_windows():
+    import ctypes, psutil
+    from ctypes import wintypes
+    u, out = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(h, _):
+        if u.IsWindowVisible(h) and u.GetWindowTextLengthW(h) > 0:
+            pid = wintypes.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+            try:
+                n = psutil.Process(pid.value).name().lower()
+            except Exception:
+                n = ""
+            out.append((h, n[:-4] if n.endswith(".exe") else n))
+        return True
+    u.EnumWindows(cb, 0)
+    return out
+
+
+def win_focus(app):
+    import ctypes
+    u = ctypes.windll.user32
+    h = next((h for h, n in win_windows() if n == app), None)
+    if h is None:
+        return None
+    prev = u.GetForegroundWindow() or 0
+    if u.IsIconic(h):
+        u.ShowWindow(h, 9)
+    u.keybd_event(0x12, 0, 0, 0)  # a tap of Alt lets SetForegroundWindow through
+    u.keybd_event(0x12, 0, 2, 0)
+    u.SetForegroundWindow(h)
+    return prev
+
+
+def mac_focus(app):
+    from AppKit import NSWorkspace
+    ws = NSWorkspace.sharedWorkspace()
+    target = next((a for a in ws.runningApplications() if str(a.localizedName() or "").lower() == app), None)
+    if target is None:
+        return None
+    prev = ws.frontmostApplication()
+    target.activateWithOptions_(2)
+    for _ in range(8):
+        time.sleep(0.05)
+        f = ws.frontmostApplication()
+        if f and str(f.localizedName() or "").lower() == app:
+            return prev or True
+    try:
+        osa(f'tell application "{target.localizedName()}" to activate')
+    except Exception:
+        pass
+    return prev or True
+
+
+def run_in(app, fn, *args):
+    """Bring `app` to the front, run fn, then return to the previous window."""
+    global _cache
+    prev = win_focus(app) if OS == "Windows" else mac_focus(app) if OS == "Darwin" else None
+    if prev is None:
+        raise RuntimeError(f"Couldn’t reach {app}. Make sure it’s open.")
+    try:
+        time.sleep(0.15)
+        fn(*args)
+        time.sleep(0.1)
+    finally:
+        _cache = (0.0, "")
+        if OS == "Windows" and prev:
+            import ctypes
+            ctypes.windll.user32.SetForegroundWindow(prev)
+        elif OS == "Darwin" and prev is not True:
+            prev.activateWithOptions_(2)
 
 
 _cache = (0.0, "")
@@ -157,10 +236,10 @@ def active():
             name = mac_front()
     except Exception:
         pass
-    name = name.lower()
-    name = name[:-4] if name.endswith(".exe") else name
-    if name:
-        SEEN.add(name)
+    raw = name[:-4] if name.lower().endswith(".exe") else name
+    name = raw.lower()
+    if name and name not in OWN:
+        SEEN[name] = raw
     _cache = (time.time(), name)
     return name
 
@@ -300,7 +379,7 @@ async def update_state():
 async def poller(app):  # runs beside the server; only works while a phone has the Media tab open
     async def loop():
         while True:
-            if CLIENTS and time.time() - _want < 6:
+            if CLIENTS and time.time() - _want < 6 and not _vol["busy"]:
                 await update_state()
             await asyncio.sleep(1.5)
     task = asyncio.create_task(loop())
@@ -308,21 +387,55 @@ async def poller(app):  # runs beside the server; only works while a phone has t
     task.cancel()
 
 
-def refresh_soon():
+_rf = None
+
+
+def refresh_soon():  # one refresh shortly after the last change, however many changes there were
+    global _rf
+    if _rf and not _rf.done():
+        _rf.cancel()
+
     async def go():
-        await asyncio.sleep(0.4)
+        await asyncio.sleep(0.5)
         await update_state()
-    task = asyncio.ensure_future(go())
-    BG.add(task)
-    task.add_done_callback(BG.discard)
+    _rf = asyncio.ensure_future(go())
 
 
 async def media_state():
     return STATE["media"], STATE["vol"]
 
 
-def vol_set(v):
-    {"Windows": win_vol, "Darwin": mac_vol}.get(OS, lambda x: None)(v)
+def vol_apply(v):
+    if OS == "Windows":
+        win_vol(v)
+    elif OS == "Darwin":
+        osa(f"set volume output volume {v}", *(["set volume without output muted"] if v > 0 else []))
+
+
+_vol = {"want": None, "busy": False}
+
+
+async def vol_worker():
+    _vol["busy"] = True
+    try:
+        while _vol["want"] is not None:
+            v, _vol["want"] = _vol["want"], None
+            try:
+                await asyncio.to_thread(vol_apply, v)
+                STATE["vol"] = {"v": v, "m": False}
+            except Exception:
+                pass
+    finally:
+        _vol["busy"] = False
+    refresh_soon()
+
+
+def vol_request(v):  # only the newest slider value matters, so the ones in between are skipped
+    _vol["want"] = max(0, min(100, int(v)))
+    if not _vol["busy"]:
+        task = asyncio.ensure_future(vol_worker())
+        BG.add(task)
+        task.add_done_callback(BG.discard)
 
 
 async def seek(pos):
@@ -378,11 +491,11 @@ def sfx_play(sid, cfg):
         a = f"snd{_n}"
         err, _ = mci(f'open "{path}" type {"mpegvideo" if path.lower().endswith(".mp3") else "waveaudio"} alias {a}')
         if err:
-            raise RuntimeError("Windows could not open this sound file.")
+            raise RuntimeError("Windows couldn’t open this sound file.")
         _alias.append(a)
         mci(f"play {a}")
     else:
-        raise RuntimeError("Sounds play on Windows and macOS only.")
+        raise RuntimeError("Sounds are supported on Windows and macOS only.")
 
 
 def sfx_stop():
@@ -412,32 +525,76 @@ def pad_for(cfg, app):
     return (app, p["pad"]) if p is not None and "pad" in p else ("default", cfg["default"]["pad"])
 
 
+def lock_of(ws):
+    return LOCKS.get(CLIENTS.get(ws))
+
+
+async def target(ws):
+    """The app a phone controls: the one it locked, or else the one in front."""
+    l = lock_of(ws) if ws else None
+    return l["app"] if l else await front()
+
+
+def labels(pad):
+    return [b["label"] for b in pad]
+
+
 async def layout(cfg, did=None):
-    app = await front()
-    pk, pad = pad_for(cfg, app)
-    return {"host": socket.gethostname(), "os": OS, "tabs": cfg["devices"].get(did, {}).get("tabs", cfg["tabs"]), "app": app,
-            "pad": {"pk": pk, "labels": [b["label"] for b in pad]},
-            "sounds": [{"id": s["id"], "name": s["name"]} for s in cfg["sounds"]]}
+    l = LOCKS.get(did)
+    fa = await front()
+    pk, pad = pad_for(cfg, l["app"] if l else fa)
+    names = {**SEEN, **{k: p["name"] for k, p in cfg["apps"].items() if p.get("name")}}
+    return {"host": socket.gethostname(), "os": OS, "tabs": cfg["devices"].get(did, {}).get("tabs", cfg["tabs"]), "app": fa,
+            "lock": l["app"] if l else "", "pad": {"pk": pk, "labels": labels(pad)}, "gpad": labels(cfg["global_pad"]),
+            "sounds": [{"id": s["id"], "name": s["name"]} for s in cfg["sounds"]],
+            "apps": list(dict.fromkeys([*cfg["apps"], *list(SEEN)[-12:]])), "names": names}
 
 
-async def resolve(action, cfg):
-    app = await front()
+async def resolve(action, cfg, app):
     return cfg["apps"].get(app, {}).get("keys", {}).get(action) or cfg["default"]["keys"].get(action)
+
+
+async def deliver(ws, fn, *args):
+    """Run an input action: in the front app, or in the phone's locked app if it asked for that."""
+    l = lock_of(ws) if ws else None
+    if l and l["sw"] and await front() != l["app"]:
+        await asyncio.to_thread(run_in, l["app"], fn, *args)
+    else:
+        await asyncio.to_thread(fn, *args)
+
+
+async def run_button(b, cfg, ws):
+    """Run a Pad button. Global buttons pass ws=None and always go straight to the app in front."""
+    if b.get("text"):
+        await deliver(ws, kb.type, b["text"])
+    elif b.get("open"):
+        await asyncio.to_thread(open_target, b["open"])
+    else:
+        combo = b.get("keys") or (await resolve(b.get("action", ""), cfg, await target(ws)) if ws else "")
+        if combo:
+            await deliver(ws, press, combo)
 
 
 async def act(d, ws, cfg):
     global _want
     a = d.get("a")
     if a == "ping":
-        app = await front()
-        pk, pad = pad_for(cfg, app)
+        fa, l = await front(), lock_of(ws)
+        pk, pad = pad_for(cfg, l["app"] if l else fa)
         if d.get("m"):
             _want = time.time()
         media, vol = await media_state()
-        r = {"pong": d["t"], "app": app, "media": media, "vol": vol}
+        r = {"pong": d["t"], "app": fa, "lock": l["app"] if l else "", "media": media, "vol": vol}
         if d.get("pk") != pk:
-            r["pad"] = {"pk": pk, "labels": [b["label"] for b in pad]}
+            r["pad"] = {"pk": pk, "labels": labels(pad)}
         await ws.send_json(r)
+    elif a == "lock":
+        did, app = CLIENTS.get(ws), str(d.get("app", "")).strip().lower()[:60]
+        if app:
+            LOCKS[did] = {"app": app, "sw": bool(d.get("sw", True))}
+        else:
+            LOCKS.pop(did, None)
+        await ws.send_json({"layout": await layout(cfg, did)})
     elif a == "move":
         mouse.move(int(d["dx"]), int(d["dy"]))
     elif a == "scroll":
@@ -453,8 +610,7 @@ async def act(d, ws, cfg):
     elif a == "key":
         press(str(d["k"]))
     elif a == "vol":
-        await asyncio.to_thread(vol_set, int(d["v"]))
-        refresh_soon()
+        vol_request(d["v"])
     elif a == "seek":
         await seek(float(d["pos"]))
         refresh_soon()
@@ -464,23 +620,17 @@ async def act(d, ws, cfg):
     elif a == "pad":
         pk = d.get("pk", "default")
         pad = cfg["default"]["pad"] if pk == "default" else cfg["apps"].get(pk, {}).get("pad", [])
-        b = pad[int(d["i"])]
-        if b.get("text"):
-            kb.type(b["text"])
-        elif b.get("open"):
-            await asyncio.to_thread(open_target, b["open"])
-        else:
-            combo = b["keys"] if b.get("keys") else await resolve(b.get("action", ""), cfg)
-            if combo:
-                press(combo)
+        await run_button(pad[int(d["i"])], cfg, ws)
+    elif a == "gpad":
+        await run_button(cfg["global_pad"][int(d["i"])], cfg, None)
     elif a == "sound":
         await snd(sfx_play, d.get("id"), cfg)
     elif a == "sstop":
         await snd(sfx_stop)
     elif a in cfg["default"]["keys"]:
-        combo = await resolve(a, cfg)
+        combo = await resolve(a, cfg, await target(ws))
         if combo:
-            press(combo)
+            await deliver(ws, press, combo)
 
 
 async def ws_handler(req):
@@ -503,6 +653,10 @@ async def ws_handler(req):
                     await act(json.loads(m.data), ws, load())
                 except Exception as e:
                     print("error:", e)
+                    try:
+                        await ws.send_json({"err": str(e) if isinstance(e, RuntimeError) else "That didn’t work. Check Presenter Remote on your computer."})
+                    except Exception:
+                        pass
     finally:
         CLIENTS.pop(ws, None)
     return ws
@@ -531,7 +685,7 @@ def link(cfg):
 def local(h):
     async def w(req):
         if req.remote not in ("127.0.0.1", "::1") or req.host.rsplit(":", 1)[0] not in ("localhost", "127.0.0.1", "[::1]"):
-            raise web.HTTPForbidden(text="Open this page on the host computer.")
+            raise web.HTTPForbidden(text="This page is only available on the computer running Presenter Remote.")
         if req.method == "POST" and req.headers.get("X-Admin") != "1":
             raise web.HTTPForbidden()
         return await h(req)
@@ -546,7 +700,7 @@ async def a_page(req):
 @local
 async def a_data(req):
     cfg = load()
-    return web.json_response({"cfg": {k: v for k, v in cfg.items() if k not in ("token", "port")}, "seen": sorted(SEEN),
+    return web.json_response({"cfg": {k: v for k, v in cfg.items() if k not in ("token", "port")}, "seen": [{"k": k, "n": n} for k, n in list(SEEN.items())[-20:]],
                               "app": await front(), "phones": len(CLIENTS), "online": list(CLIENTS.values()), "url": link(cfg)})
 
 
@@ -590,7 +744,7 @@ async def a_upload(req):
     fn = req.query.get("fn", "")
     ext = Path(fn).suffix.lower()
     if ext not in AUDIO:
-        return bad("Use an mp3 or wav file.")
+        return bad("Choose an MP3 or WAV file.")
     cfg = load()
     s = add_sound(cfg, req.query.get("name") or Path(fn).stem, await req.read(), ext)
     await push_all(cfg)
@@ -602,19 +756,19 @@ async def a_link(req):
     d = await req.json()
     url = str(d.get("url", "")).strip()
     if not url.startswith(("http://", "https://")):
-        return bad("Enter a link that starts with http:// or https://")
+        return bad("Enter a link that starts with http:// or https://.")
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as ses, ses.get(url) as r:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60), connector=aiohttp.TCPConnector(ssl=updater.ssl_context())) as ses, ses.get(url) as r:
             if r.status != 200:
-                return bad(f"The link answered with error {r.status}.")
+                return bad(f"The link returned error {r.status}.")
             ext = CTYPES.get(r.headers.get("Content-Type", "").split(";")[0].strip().lower()) or Path(urlparse(url).path).suffix.lower()
             if ext not in AUDIO:
-                return bad("That link is not a direct mp3 or wav file.")
+                return bad("That link doesn’t point to an MP3 or WAV file.")
             if (r.content_length or 0) > MAXSND:
                 return bad("That file is larger than 50 MB.")
             data = await r.read()
     except aiohttp.ClientError as e:
-        return bad(f"Could not download it: {e}")
+        return bad(f"Couldn’t download the file: {e}")
     if len(data) > MAXSND:
         return bad("That file is larger than 50 MB.")
     cfg = load()
@@ -630,7 +784,7 @@ async def a_play(req):
     try:
         await (snd(sfx_stop) if d.get("stop") else snd(sfx_play, d.get("id"), load()))
     except Exception as e:
-        return bad(f"Could not play it: {e}")
+        return bad(f"Couldn’t play the sound: {e}")
     return web.json_response({"ok": True})
 
 
@@ -678,7 +832,7 @@ def upd_check_sync(download):
         try:
             updater.download(info, DATA)
             UPD["ready"] = True
-            notify("Presenter Remote", f"Version {info['latest']} is ready. It installs when you restart (tray menu: Restart to install update).")
+            notify("Update ready", f"Version {info['latest']} is ready. Choose Restart to Install Update from the tray menu, or it will install the next time Presenter Remote starts.")
         except Exception as e:
             UPD["error"] = str(e)
 
@@ -709,12 +863,12 @@ async def a_upd_check(req):
 @local
 async def a_upd_install(req):
     if not FROZEN:
-        return bad("Updates install in the packaged app only. Download the newest release from GitHub.")
+        return bad("Automatic updates are only available in the packaged app. Download the latest release from GitHub.")
     try:
         if not UPD["ready"]:
             await asyncio.to_thread(upd_check_sync, True)
         if not UPD["ready"]:
-            return bad(UPD["error"] or "You already have the newest version.")
+            return bad(UPD["error"] or "You’re already up to date.")
         await asyncio.to_thread(updater.apply, DATA)
     except Exception as e:
         return bad(str(e))
@@ -740,14 +894,30 @@ def port_open(port):
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+def app_window_exe():
+    """Windows: Edge (always installed on Windows 10/11) or Chrome, to show the settings in a window of their own."""
+    if OS != "Windows":
+        return None
+    for rel in (("Microsoft", "Edge", "Application", "msedge.exe"), ("Google", "Chrome", "Application", "chrome.exe")):
+        for var in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+            root = os.environ.get(var)
+            if root and Path(root, *rel).exists():
+                return str(Path(root, *rel))
+    return None
+
+
 def show_window(cfg):
     url = f"http://127.0.0.1:{cfg['port']}/admin"
+    exe = app_window_exe()
+    if exe:
+        subprocess.Popen([exe, f"--app={url}", "--window-size=1100,760"])
+        return
     try:
         import webview
     except ImportError:
         webbrowser.open(url)
         return
-    webview.create_window("Presenter Host", url, width=1100, height=740, min_size=(900, 600))
+    webview.create_window("Presenter Remote", url, width=1100, height=740, min_size=(900, 600))
     webview.start()
 
 
@@ -764,22 +934,22 @@ def tray_icon():
         def run():
             upd_check_sync(False)
             i = UPD["info"] or {}
-            notify("Presenter Remote", UPD["error"] or (f"Version {i['latest']} is available. Open settings > About and updates to install." if i.get("available") else "You have the newest version."))
+            notify("Presenter Remote", UPD["error"] or (f"Version {i['latest']} is available. Open Settings > Updates to install it." if i.get("available") else "You’re up to date."))
         threading.Thread(target=run, daemon=True).start()
 
     def restart(icon, item):
         try:
             updater.apply(DATA)
         except Exception as e:
-            notify("Update failed", str(e))
+            notify("Update not installed", str(e))
             return
         os._exit(0)
 
     TRAY = pystray.Icon("presenter-remote", img, "Presenter Remote",
-                        pystray.Menu(pystray.MenuItem("Open settings", lambda: spawn("--window"), default=True),
-                                     pystray.MenuItem("Restart to install update", restart, visible=lambda item: UPD["ready"]),
-                                     pystray.MenuItem("Check for updates", check),
-                                     pystray.MenuItem("Quit", lambda icon: icon.stop())))
+                        pystray.Menu(pystray.MenuItem("Open Settings", lambda: spawn("--window"), default=True),
+                                     pystray.MenuItem("Restart to Install Update", restart, visible=lambda item: UPD["ready"]),
+                                     pystray.MenuItem("Check for Updates", check),
+                                     pystray.MenuItem("Quit Presenter Remote", lambda icon: icon.stop())))
     return TRAY
 
 

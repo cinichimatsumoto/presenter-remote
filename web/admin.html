@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Presenter Host</title>
+<title>Presenter Remote</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='14' fill='%231F6FEB'/%3E%3Cpath d='M26 18v28l21-14z' fill='white'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0F1115;color:#F2F4F7;font-size:14px}
@@ -14,7 +15,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0F1115;color:#F
 .mn{flex:1;padding:28px 36px;max-width:980px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
 .h{font-size:24px;font-weight:700}.m{color:#9AA3B2;font-size:13px;line-height:18px}.b{font-weight:600}
-.btn{height:40px;border:0;border-radius:12px;background:#1F6FEB;color:#fff;font:600 14px inherit;padding:0 18px;cursor:pointer}
+.btn{height:40px;border:0;border-radius:12px;background:#1F6FEB;color:#fff;font:600 14px inherit;padding:0 18px;cursor:pointer;white-space:nowrap}
 .btn:disabled{background:#262B35;color:#9AA3B2;cursor:default}.alt{background:#262B35;color:#F2F4F7}
 .card{background:#1A1D24;border-radius:16px;padding:16px;margin-bottom:18px}
 input:not([type=checkbox]),select{background:#0F1115;color:#F2F4F7;border:1px solid #2F3643;border-radius:10px;height:38px;padding:0 10px;font:inherit;width:100%}
@@ -29,129 +30,135 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:600;background:#12301F;color:#5BE39A}
 .dot{width:8px;height:8px;border-radius:50%;background:#3DD68C}
 .row{display:flex;gap:8px;margin-top:10px;align-items:center}
+.sub{margin:2px 0 10px}
 [data-cap]{cursor:pointer;caret-color:transparent}[data-cap]:focus{border-color:#6DB3FF;background:#14171D}
 </style>
 </head>
 <body>
 <div class="w">
-<nav class="sb" aria-label="Host sections">
-<div class="b" style="font-size:16px;padding:0 14px 16px">Presenter Host</div>
-<button data-s="0">Apps and buttons</button><button data-s="1">Phones</button><button data-s="2">Soundboard</button><button data-s="3">Pair a phone</button><button data-s="4">About and updates</button>
+<nav class="sb" aria-label="Sections">
+<div class="b" style="font-size:16px;padding:0 14px 16px">Presenter Remote</div>
+<button data-s="0">Profiles</button><button data-s="1">Devices</button><button data-s="2">Soundboard</button><button data-s="3">Pairing</button><button data-s="4">Updates</button>
 <div class="m" id="stx" style="margin-top:auto;padding:0 14px"></div>
 </nav>
 <main class="mn">
-<div class="top"><div><div class="h" id="ttl"></div><div class="m" id="sub"></div></div><button class="btn" id="save" disabled>Saved</button></div>
+<div class="top"><div><h1 class="h" id="ttl" style="margin:0"></h1><div class="m" id="sub"></div></div><button class="btn" id="save" disabled>Saved</button></div>
 <div id="c"></div>
 </main>
 </div>
 <script>
 const $=s=>document.querySelector(s),H=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},TT=['present','pad','media','mouse','sounds'];
-let C,info={phones:0,seen:[]},sec=0,pf='default',dirty=false;
+const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},TT=['present','pad','media','mouse','sounds'],TL={present:'Present',pad:'Pad',media:'Media',mouse:'Mouse',sounds:'Sounds'};
+let C,info={phones:0,seen:[],online:[]},sec=0,pf='default',dirty=false;
 async function api(p,o){const r=await fetch(p,o);if(!r.ok){let m=await r.text();try{m=JSON.parse(m).error||m}catch{}throw new Error(m)}return r.json()}
 const J={'Content-Type':'application/json','X-Admin':'1'},msg=s=>{const e=$('#smsg');if(e)e.textContent=s};
 const mark=()=>{dirty=true;$('#save').disabled=false;$('#save').textContent='Save changes'};
 const prof=()=>pf==='default'?C.default:C.apps[pf];
-const PT=['keys','action','text','open'],PL={keys:'Keys',action:'Action',text:'Text',open:'Open'};
-function padRow(b,i,own,dis){const t=PT.find(x=>x in b)||'keys',v=b[t]||'';
-const val=t==='keys'?`<input data-cap readonly data-pv="${i}" value="${H(v)}" placeholder="Click and press keys" aria-label="Keys"${dis}>`
+const pname=k=>k==='default'?'Default profile':(C.apps[k]&&C.apps[k].name)||k;
+const listOf=el=>{const w=el.closest('[data-list]');return w&&w.dataset.list==='g'?C.global_pad:prof().pad};
+const PT=['keys','action','text','open'],PL={keys:'Shortcut',action:'Action',text:'Text',open:'Open'};
+function padRow(b,i,own,types){const t=PT.find(x=>x in b)||'keys',v=b[t]||'',dis=own?'':' disabled';
+const val=t==='keys'?`<input data-cap readonly data-pv="${i}" value="${H(v)}" placeholder="Click, then press keys" aria-label="Shortcut"${dis}>`
 :t==='action'?`<select data-pa="${i}" aria-label="Action"${dis}>${Object.keys(C.default.keys).map(x=>`<option value="${H(x)}"${x===v?' selected':''}>${H(NAMES[x]||x)}</option>`).join('')}</select>`
 :`<input data-pv="${i}" value="${H(v)}" placeholder="${t==='text'?'Text to type':'Link, file or app path'}" aria-label="${PL[t]}"${dis}>`;
-return `<div class="pr"><input data-pl="${i}" value="${H(b.label)}" aria-label="Label"${dis}><select data-pt="${i}" aria-label="Type"${dis}>${PT.map(x=>`<option value="${x}"${x===t?' selected':''}>${PL[x]}</option>`).join('')}</select>${val}${own?`<button class="lnk" data-pd="${i}">Remove</button>`:'<span></span>'}</div>`}
-function secApps(){const p=prof(),d=pf==='default';
-const pills=['default',...Object.keys(C.apps)].map(n=>`<button class="pill${n===pf?' on':''}" data-pf="${H(n)}">${n==='default'?'All apps (default)':H(n)}</button>`).join('');
-const seen=info.seen.filter(n=>!C.apps[n]).map(n=>`<button class="pill ghost" data-add="${H(n)}">+ ${H(n)}</button>`).join('');
-const krows=Object.keys(C.default.keys).map(a=>`<tr><th scope="row">${H(NAMES[a]||a)}</th><td><input data-cap readonly data-key="${H(a)}" aria-label="${H(NAMES[a]||a)}" value="${H((p.keys||{})[a]||'')}" placeholder="${d?'':H(C.default.keys[a])}"></td>${d?`<td style="width:80px"><button class="lnk" data-delkey="${H(a)}">Remove</button></td>`:''}</tr>`).join('');
-const own=d||('pad' in p),pad=own?p.pad:C.default.pad,dis=own?'':' disabled';
-const prow=pad.map((b,i)=>padRow(b,i,own,dis)).join('');
+return `<div class="pr"><input data-pl="${i}" value="${H(b.label)}" placeholder="Button label" aria-label="Button label"${dis}><select data-pt="${i}" aria-label="Button type"${dis}>${types.map(x=>`<option value="${x}"${x===t?' selected':''}>${PL[x]}</option>`).join('')}</select>${val}${own?`<button class="lnk" data-pd="${i}">Remove</button>`:'<span></span>'}</div>`}
+function secProfiles(){const p=prof(),d=pf==='default';
+const pills=['default',...Object.keys(C.apps)].map(n=>`<button class="pill${n===pf?' on':''}" data-pf="${H(n)}">${H(pname(n))}</button>`).join('');
+const seen=info.seen.filter(s=>!C.apps[s.k]).map(s=>`<button class="pill ghost" data-add="${H(s.k)}" data-n="${H(s.n)}">+ ${H(s.n)}</button>`).join('');
+const krows=Object.keys(C.default.keys).map(a=>`<tr><th scope="row">${H(NAMES[a]||a)}</th><td><input data-cap readonly data-key="${H(a)}" aria-label="${H(NAMES[a]||a)}" value="${H((p.keys||{})[a]||'')}" placeholder="${d?'Click, then press keys':H(C.default.keys[a])}"></td>${d?`<td style="width:80px"><button class="lnk" data-delkey="${H(a)}">Remove</button></td>`:''}</tr>`).join('');
+const own=d||('pad' in p),pad=own?p.pad:C.default.pad,ALL=['keys','action','text','open'],GL=['keys','text','open'];
 return `<div class="pills">${pills}</div>
-${seen?`<div class="m" style="margin:-6px 0 8px">Apps seen in front:</div><div class="pills">${seen}</div>`:''}
-<div class="row" style="margin:0 0 18px"><input id="newapp" placeholder="Add an app by name, for example obs64" aria-label="App name" style="max-width:340px"><button class="btn alt" id="addapp">Add app</button>${d?'':'<button class="btn alt" id="delapp" style="margin-left:auto">Remove this app</button>'}</div>
-<div class="card"><div class="b">Keys</div><div class="m" style="margin:2px 0 8px">${d?'Used in every app. Click a box, then press the keys. Backspace clears it. Some system shortcuts cannot be captured.':'Leave a box empty to use the default key shown in grey.'}</div><table>${krows}</table>
-${d?'<div class="row"><input id="newact" placeholder="New action, for example mute" aria-label="New action" style="max-width:260px"><button class="btn alt" id="addact">Add action</button></div>':''}</div>
-<div class="card"><div class="b">Pad buttons</div><div class="m" style="margin:2px 0 10px">Shown on the phone while ${d?'no app profile has its own buttons':H(pf)+' is in front'}.</div>
-${d?'':`<label class="row" style="margin:0 0 12px"><input type="checkbox" id="inh" style="width:18px;height:18px;accent-color:#6DB3FF"${own?'':' checked'}> Use the default buttons</label>`}
-${prow}${own?'<button class="btn alt" id="addpad">Add button</button>':''}</div>`}
-function secPhones(){const ds=Object.entries(C.devices||{}),on=info.online||[];
-const row=(at,sel)=>[['present','Present'],['pad','Pad'],['media','Media'],['mouse','Mouse'],['sounds','Sounds']].map(([k,n])=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" style="width:18px;height:18px;accent-color:#6DB3FF" ${at(k)}${sel.includes(k)?' checked':''}>${n}</label>`).join('');
-return (ds.length?ds.map(([id,v])=>`<div class="card"><div class="row" style="margin:0 0 12px"><input data-dn="${H(id)}" value="${H(v.name)}" aria-label="Phone name" style="max-width:260px">${on.includes(id)?'<span class="chip">Connected</span>':'<span class="m">Offline</span>'}<button class="lnk" data-dr="${H(id)}" style="margin-left:auto">Remove</button></div><div style="display:flex;gap:20px;flex-wrap:wrap">${row(k=>`data-dt="${H(id)}:${k}"`,v.tabs)}</div></div>`).join(''):'<div class="card m">No phone has connected yet. Pair one first.</div>')
-+`<div class="card"><div class="b">New phones start with</div><div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:10px">${row(k=>`data-tab="${k}"`,C.tabs)}</div></div>`}
+${seen?`<div class="m" style="margin:-6px 0 8px">Detected apps</div><div class="pills">${seen}</div>`:''}
+<div class="row" style="margin:0 0 18px"><input id="newapp" placeholder="App name (for example, obs64)" aria-label="App name" style="max-width:340px"><button class="btn alt" id="addapp">Add profile</button></div>
+${d?'':`<div class="row" style="margin:0 0 18px"><input data-an value="${H(p.name||'')}" placeholder="Display name shown on phones" aria-label="Display name" style="max-width:340px"><button class="btn alt" id="delapp" style="margin-left:auto">Remove profile</button></div>`}
+<div class="card"><div class="b">Shortcuts</div><div class="m sub">${d?'Keys sent for each action. The Present tab uses Next and Previous. Click a field and press the shortcut; Backspace clears it. System shortcuts such as Alt+Tab can’t be captured.':'Override shortcuts for this app. Empty fields use the default shortcut shown in gray.'}</div><table>${krows}</table>
+${d?'<div class="row"><input id="newact" placeholder="New action name (for example, mute)" aria-label="New action name" style="max-width:300px"><button class="btn alt" id="addact">Add action</button></div>':''}</div>
+<div class="card"><div class="b">Pad buttons</div><div class="m sub">${d?'Shown on the Pad tab for any app without its own buttons.':'Shown on the Pad tab while '+H(pname(pf))+' is the active app.'}</div>
+${d?'':`<label class="row" style="margin:0 0 12px"><input type="checkbox" id="inh" style="width:18px;height:18px;accent-color:#6DB3FF"${own?'':' checked'}> Use the default profile’s buttons</label>`}
+<div data-list="p">${pad.map((b,i)=>padRow(b,i,own,ALL)).join('')}</div>${own?'<button class="btn alt" data-addpad="p">Add button</button>':''}</div>
+<div class="card"><div class="b">Global buttons</div><div class="m sub">Always shown below the profile buttons, whichever app is active. They send straight to the app in front.</div>
+<div data-list="g">${C.global_pad.map((b,i)=>padRow(b,i,true,GL)).join('')||'<div class="m" style="margin-bottom:8px">No global buttons yet.</div>'}</div><button class="btn alt" data-addpad="g">Add global button</button></div>`}
+function secDevices(){const ds=Object.entries(C.devices||{}),on=info.online||[];
+const row=(at,sel)=>TT.map(k=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" style="width:18px;height:18px;accent-color:#6DB3FF" ${at(k)}${sel.includes(k)?' checked':''}>${TL[k]}</label>`).join('');
+return (ds.length?ds.map(([id,v])=>`<div class="card"><div class="row" style="margin:0 0 12px"><input data-dn="${H(id)}" value="${H(v.name)}" aria-label="Device name" style="max-width:260px">${on.includes(id)?'<span class="chip">Connected</span>':'<span class="m">Offline</span>'}<button class="lnk" data-dr="${H(id)}" style="margin-left:auto">Remove</button></div><div style="display:flex;gap:20px;flex-wrap:wrap">${row(k=>`data-dt="${H(id)}:${k}"`,v.tabs)}</div></div>`).join(''):'<div class="card m">No devices have connected yet. Pair a phone to get started.</div>')
++`<div class="card"><div class="b">Default tabs for new devices</div><div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:10px">${row(k=>`data-tab="${k}"`,C.tabs)}</div></div>`}
 function secSounds(){const S=C.sounds||[];
-return `<div class="card"><div class="b">Sounds</div><div class="m" style="margin:2px 0 10px">Rename them here. The order is the order on phones.</div>
+return `<div class="card"><div class="b">Library</div><div class="m sub">Rename sounds here. Phones list them in this order.</div>
 ${S.length?S.map((s,i)=>`<div class="pr" style="grid-template-columns:1fr auto auto"><input data-sn="${i}" value="${H(s.name)}" aria-label="Sound name"><button class="btn alt" data-sp="${i}">Play</button><button class="lnk" data-sd="${i}">Remove</button></div>`).join(''):'<div class="m">No sounds yet.</div>'}
 <div class="row"><button class="btn alt" data-sx="1">Stop all</button></div></div>
-<div class="card"><div class="b">Add from a link</div><div class="m" style="margin:2px 0 8px">A direct link to an mp3 or wav file.</div>
-<div class="row"><input id="slu" placeholder="https://example.com/applause.mp3" aria-label="Sound link"><input id="sln" placeholder="Name" aria-label="Name" style="max-width:180px"><button class="btn" id="sla">Add</button></div></div>
-<div class="card"><div class="b">Add from this computer</div><div class="m" style="margin:2px 0 8px">Choose a file. It is copied into the host folder.</div>
-<div class="row"><input id="sfn" placeholder="Name (optional)" aria-label="Name" style="max-width:220px"><input type="file" id="sff" accept=".mp3,.wav" aria-label="Sound file" style="height:auto;padding:6px"></div></div>
+<div class="card"><div class="b">Add from a link</div><div class="m sub">Paste a direct link to an MP3 or WAV file.</div>
+<div class="row"><input id="slu" placeholder="https://example.com/applause.mp3" aria-label="Sound link"><input id="sln" placeholder="Name (optional)" aria-label="Sound name" style="max-width:200px"><button class="btn" id="sla">Add</button></div></div>
+<div class="card"><div class="b">Add from this computer</div><div class="m sub">Choose an MP3 or WAV file (up to 50 MB).</div>
+<div class="row"><input id="sfn" placeholder="Name (optional)" aria-label="Sound name" style="max-width:220px"><input type="file" id="sff" accept=".mp3,.wav" aria-label="Sound file" style="height:auto;padding:6px"></div></div>
 <div class="m" id="smsg" role="status"></div>`}
 let up=null;
 async function loadUp(){try{up=await api('/admin/update')}catch(e){up={error:e.message}}}
-function ustatus(u){const i=u.info||{},e=u.error||i.error;if(e)return 'Could not check: '+H(e);if(u.ready)return 'Version '+H(i.latest||'')+' is downloaded and installs when you restart.';if(i.available)return 'Version '+H(i.latest)+' is available.';if(i.latest)return 'You have the newest version.';return 'Not checked yet.'}
-function secAbout(){const u=up||{},i=u.info||{};
-return `<div class="card"><div class="b">Presenter Remote ${H(u.version||'')}</div><div class="m" style="margin:4px 0 10px">${u.repo?'Updates come from github.com/'+H(u.repo):'No update source is set.'}${u.frozen===false?' Running from source: updates are not installed automatically.':''}</div>
+function ustatus(u){const i=u.info||{},e=u.error||i.error;if(e)return 'Couldn’t check for updates: '+H(e);if(u.ready)return 'Version '+H(i.latest||'')+' is ready and installs on restart.';if(i.available)return 'Version '+H(i.latest)+' is available.';if(i.latest)return 'You’re up to date.';return 'Not checked yet.'}
+function secUpdates(){const u=up||{},i=u.info||{};
+return `<div class="card"><div class="b">Presenter Remote ${H(u.version||'')}</div><div class="m" style="margin:4px 0 10px">${u.repo?'Updates come from github.com/'+H(u.repo)+'.':'No update source is configured.'}${u.frozen===false?' Running from source, so updates aren’t installed automatically.':''}</div>
 <div class="m" id="ust" role="status">${ustatus(u)}</div>
-<div class="row"><button class="btn alt" id="uck">Check for updates</button>${i.available||u.ready?'<button class="btn" id="uin">Install update and restart</button>':''}</div>
+<div class="row"><button class="btn alt" id="uck">Check for updates</button>${i.available||u.ready?'<button class="btn" id="uin">Install and restart</button>':''}</div>
 <label class="row" style="margin-top:14px;justify-content:flex-start;gap:10px"><input type="checkbox" id="uau" style="width:18px;height:18px;accent-color:#6DB3FF"${C.auto_update!==false?' checked':''}> Download updates automatically</label>
-<div class="m" style="margin-top:8px">Settings, sounds and pairing are kept when the app updates.</div></div>
-${i.notes?`<div class="card"><div class="b">What's new in ${H(i.latest)}</div><pre style="white-space:pre-wrap;font:inherit;color:#C3CAD6;margin:8px 0 0">${H(i.notes.slice(0,1200))}</pre></div>`:''}`}
-function secPair(){return `<div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="background:#fff;color:#0F1115;border-radius:12px;padding:10px;width:180px;height:180px;font-size:12px"><img src="/admin/qr.svg" alt="QR code for the phone link" width="160" height="160" onerror="this.replaceWith('Install qrcode to show a QR code here.')"></div><div style="flex:1;min-width:260px"><div class="b">Phone link</div><input readonly id="lk" value="${H(info.url||'')}" aria-label="Phone link" style="margin:8px 0"><div class="row" style="margin:0"><button class="btn" id="cp">Copy link</button><button class="btn alt" id="nt">Create a new link</button></div><div class="m" style="margin-top:10px">Creating a new link signs out every paired phone.</div></div></div>`}
-const TI=['Apps and buttons','Phones','Soundboard','Pair a phone','About and updates'],SU=['Set the keys and Pad buttons for each app. The phone follows the app that is in front.','Choose which tabs each phone shows.','Sounds play through this computer. Phones show them as buttons on the Sounds tab.','Scan the code or open the link on a phone on the same Wi-Fi.','The app checks GitHub for new versions and can install them for you.'];
-function stat(){$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${info.phones} phone${info.phones===1?'':'s'} connected<br>In front: ${info.app?H(info.app):'unknown'}`}
-function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secApps,secPhones,secSounds,secPair,secAbout][sec]();stat()}
-function addApp(n){n=n.trim().toLowerCase().replace(/\.exe$/,'');if(!n||C.apps[n])return;C.apps[n]={keys:{}};pf=n;mark();draw()}
-async function load(){info=await api('/admin/data');C=info.cfg;if(pf!=='default'&&!C.apps[pf])pf='default';draw()}
+<div class="m" style="margin-top:8px">Settings, sounds and pairing are kept during updates.</div></div>
+${i.notes?`<div class="card"><div class="b">What’s new in ${H(i.latest)}</div><pre style="white-space:pre-wrap;font:inherit;color:#C3CAD6;margin:8px 0 0">${H(i.notes.slice(0,1200))}</pre></div>`:''}`}
+function secPairing(){return `<div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="background:#fff;color:#0F1115;border-radius:12px;padding:10px;width:180px;height:180px;font-size:12px"><img src="/admin/qr.svg" alt="QR code containing the pairing link" width="160" height="160" onerror="this.replaceWith('The QR code is unavailable. Use the link instead.')"></div><div style="flex:1;min-width:260px"><div class="b">Pairing link</div><div class="m" style="margin-top:2px">Scan the QR code with the phone’s camera, or open this link in its browser.</div><input readonly id="lk" value="${H(info.url||'')}" aria-label="Pairing link" style="margin:10px 0"><div class="row" style="margin:0"><button class="btn" id="cp">Copy link</button><button class="btn alt" id="nt">Generate new link</button></div><div class="m" style="margin-top:10px">Anyone with this link can control this computer, so keep it private. Generating a new link signs out every paired device.</div></div></div>`}
+const TI=['Profiles','Devices','Soundboard','Pairing','Updates'],SU=['Set shortcuts and Pad buttons for each app. Phones switch to the matching profile automatically.','Manage paired phones and choose which tabs each one shows.','Add sounds that any paired phone can play through this computer.','Connect a phone or tablet on the same Wi-Fi network.','Keep Presenter Remote current. Your settings and sounds are preserved.'];
+function stat(){const n=info.phones||0;$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${n} device${n===1?'':'s'} connected<br>Front app: ${info.app?H(info.app):'unknown'}`}
+function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secProfiles,secDevices,secSounds,secPairing,secUpdates][sec]();stat()}
+function addApp(n,disp){n=n.trim().toLowerCase().replace(/\.exe$/,'');if(!n||C.apps[n])return;C.apps[n]={keys:{}};if(disp&&disp!==n)C.apps[n].name=disp;pf=n;mark();draw()}
+async function load(){info=await api('/admin/data');C=info.cfg;C.global_pad=C.global_pad||[];if(pf!=='default'&&!C.apps[pf])pf='default';draw()}
 const c=$('#c');
-c.addEventListener('input',e=>{const t=e.target,d=t.dataset,p=prof();
+c.addEventListener('input',e=>{const t=e.target,d=t.dataset,p=C&&prof();
 if(d.key!==undefined){const v=t.value.trim();p.keys=p.keys||{};if(v||pf==='default')p.keys[d.key]=v;else delete p.keys[d.key]}
-else if(d.pl!==undefined)p.pad[d.pl].label=t.value;
-else if(d.pv!==undefined){const b=p.pad[d.pv];b[PT.find(x=>x in b)||'keys']=t.value}
+else if(d.pl!==undefined)listOf(t)[d.pl].label=t.value;
+else if(d.pv!==undefined){const b=listOf(t)[d.pv];b[PT.find(x=>x in b)||'keys']=t.value}
+else if(d.an!==undefined){if(t.value.trim())p.name=t.value.trim();else delete p.name}
 else if(d.sn!==undefined)C.sounds[d.sn].name=t.value;
 else if(d.dn!==undefined)C.devices[d.dn].name=t.value;
 else return;mark()});
-c.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,p=C&&prof();
+c.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
 if(d.pf!==undefined)pf=d.pf;
-else if(d.add!==undefined){addApp(d.add);return}
+else if(d.add!==undefined){addApp(d.add,d.n);return}
 else if(t.id==='addapp'){addApp($('#newapp').value);return}
 else if(t.id==='delapp'){delete C.apps[pf];pf='default';mark()}
 else if(d.delkey!==undefined){delete C.default.keys[d.delkey];mark()}
 else if(t.id==='addact'){const n=$('#newact').value.trim().toLowerCase().replace(/\s+/g,'_');if(!n||C.default.keys[n]!==undefined)return;C.default.keys[n]='';mark()}
-else if(d.pd!==undefined){p.pad.splice(+d.pd,1);mark()}
-else if(t.id==='addpad'){p.pad.push({label:'New button',keys:''});mark()}
+else if(d.pd!==undefined){listOf(t).splice(+d.pd,1);mark()}
+else if(d.addpad!==undefined){(d.addpad==='g'?C.global_pad:prof().pad).push({label:'New button',keys:''});mark()}
 else if(d.dr!==undefined){delete C.devices[d.dr];mark()}
 else if(d.sp!==undefined){try{await api('/admin/sound/play',{method:'POST',headers:J,body:JSON.stringify({id:C.sounds[d.sp].id})})}catch(er){msg(er.message)}return}
 else if(d.sx!==undefined){try{await api('/admin/sound/play',{method:'POST',headers:J,body:JSON.stringify({stop:true})})}catch(er){msg(er.message)}return}
 else if(d.sd!==undefined){C.sounds.splice(+d.sd,1);mark()}
-else if(t.id==='sla'){try{const s=await api('/admin/sound/link',{method:'POST',headers:J,body:JSON.stringify({url:$('#slu').value,name:$('#sln').value})});C.sounds.push(s);draw();msg('Added '+s.name)}catch(er){msg(er.message)}return}
-else if(t.id==='uck'){$('#ust').textContent='Checking...';try{up=await api('/admin/update/check',{method:'POST',headers:J})}catch(er){up={error:er.message}}draw();return}
-else if(t.id==='uin'){$('#ust').textContent='Downloading and installing. The app will restart.';try{await api('/admin/update/install',{method:'POST',headers:J})}catch(er){$('#ust').textContent=er.message}return}
+else if(t.id==='sla'){try{const s=await api('/admin/sound/link',{method:'POST',headers:J,body:JSON.stringify({url:$('#slu').value,name:$('#sln').value})});C.sounds.push(s);draw();msg('Added “'+s.name+'”.')}catch(er){msg(er.message)}return}
+else if(t.id==='uck'){$('#ust').textContent='Checking…';try{up=await api('/admin/update/check',{method:'POST',headers:J})}catch(er){up={error:er.message}}draw();return}
+else if(t.id==='uin'){$('#ust').textContent='Downloading and installing. Presenter Remote will restart.';try{await api('/admin/update/install',{method:'POST',headers:J})}catch(er){$('#ust').textContent=er.message}return}
 else if(t.id==='cp'){navigator.clipboard.writeText(info.url);t.textContent='Copied';return}
-else if(t.id==='nt'){if(!confirm('Every paired phone will need the new link. Continue?'))return;const r=await api('/admin/newtoken',{method:'POST',headers:{'X-Admin':'1'}});info.url=r.url}
+else if(t.id==='nt'){if(!confirm('Generating a new link signs out every paired device. Continue?'))return;const r=await api('/admin/newtoken',{method:'POST',headers:{'X-Admin':'1'}});info.url=r.url}
 else return;
 draw()});
 c.addEventListener('change',async e=>{const t=e.target,d=t.dataset,p=C&&prof();
-if(d.pt!==undefined){const b=p.pad[d.pt];PT.forEach(x=>delete b[x]);b[t.value]=t.value==='action'?(Object.keys(C.default.keys)[0]||''):'';mark();draw()}
-else if(t.id==='sff'&&t.files[0]){const f=t.files[0];try{const s=await api('/admin/sound/upload?fn='+encodeURIComponent(f.name)+'&name='+encodeURIComponent($('#sfn').value),{method:'POST',headers:{'X-Admin':'1'},body:f});C.sounds.push(s);draw();msg('Added '+s.name)}catch(er){msg(er.message)}}
-else if(d.pa!==undefined){p.pad[d.pa].action=t.value;mark()}
+if(d.pt!==undefined){const b=listOf(t)[d.pt];PT.forEach(x=>delete b[x]);b[t.value]=t.value==='action'?(Object.keys(C.default.keys)[0]||''):'';mark();draw()}
+else if(t.id==='sff'&&t.files[0]){const f=t.files[0];try{const s=await api('/admin/sound/upload?fn='+encodeURIComponent(f.name)+'&name='+encodeURIComponent($('#sfn').value),{method:'POST',headers:{'X-Admin':'1'},body:f});C.sounds.push(s);draw();msg('Added “'+s.name+'”.')}catch(er){msg(er.message)}}
+else if(d.pa!==undefined){listOf(t)[d.pa].action=t.value;mark()}
 else if(t.id==='inh'){if(t.checked)delete p.pad;else p.pad=JSON.parse(JSON.stringify(C.default.pad));mark();draw()}
 else if(t.id==='uau'){C.auto_update=t.checked;mark()}
 else if(d.tab){C.tabs=TT.filter(x=>document.querySelector(`[data-tab="${x}"]`).checked);mark()}
 else if(d.dt){const id=d.dt.split(':')[0];C.devices[id].tabs=TT.filter(x=>document.querySelector(`[data-dt="${id}:${x}"]`).checked);mark()}});
 const MOD=['ctrl','alt','shift','cmd'],CODES={Period:'.',Comma:',',Slash:'/',Backslash:'\\',Minus:'-',Equal:'=',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backquote:'`',Space:'space',Enter:'enter',Escape:'esc',Backspace:'backspace',Delete:'delete',Home:'home',End:'end',PageUp:'page_up',PageDown:'page_down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Tab:'tab'};
 const keyName=e=>{const c=e.code;if(CODES[c])return CODES[c];if(/^Key[A-Z]$/.test(c))return c[3].toLowerCase();if(/^(Digit|Numpad)\d$/.test(c))return c.slice(-1);if(/^F([1-9]|1[0-2])$/.test(c))return c.toLowerCase();return''};
-const stored=t=>t.dataset.key!==undefined?(prof().keys||{})[t.dataset.key]||'':prof().pad[t.dataset.pv].keys||'';
+const stored=t=>t.dataset.key!==undefined?(prof().keys||{})[t.dataset.key]||'':listOf(t)[t.dataset.pv].keys||'';
 c.addEventListener('keydown',e=>{const t=e.target;if(t.dataset.cap===undefined)return;
 const m=[e.ctrlKey,e.altKey,e.shiftKey,e.metaKey];
 if(e.key==='Tab'&&!m.some(Boolean))return;
 e.preventDefault();
 if(!m.some(Boolean)&&(e.key==='Backspace'||e.key==='Delete')){t.value='';t.dispatchEvent(new Event('input',{bubbles:true}));return}
-const k=keyName(e),mods=MOD.filter((x,i)=>m[i]);
-t.value=[...mods,...(k&&!['Control','Alt','Shift','Meta'].includes(e.key)?[k]:[])].join('+');
-if(k&&!['Control','Alt','Shift','Meta'].includes(e.key)){t.dispatchEvent(new Event('input',{bubbles:true}));t.blur()}});
-c.addEventListener('focusin',e=>{const t=e.target;if(t.dataset.cap!==undefined){t.dataset.ph=t.placeholder;t.placeholder='Press the keys...'}});
+const k=keyName(e),mods=MOD.filter((x,i)=>m[i]),isMod=['Control','Alt','Shift','Meta'].includes(e.key);
+t.value=[...mods,...(k&&!isMod?[k]:[])].join('+');
+if(k&&!isMod){t.dispatchEvent(new Event('input',{bubbles:true}));t.blur()}});
+c.addEventListener('focusin',e=>{const t=e.target;if(t.dataset.cap!==undefined){t.dataset.ph=t.placeholder;t.placeholder='Press the keys…'}});
 c.addEventListener('focusout',e=>{const t=e.target;if(t.dataset.cap!==undefined){t.placeholder=t.dataset.ph||'';t.value=stored(t)}});
 document.querySelector('.sb').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){sec=+b.dataset.s;draw();if(sec===4)loadUp().then(draw)}});
-$('#save').onclick=async()=>{try{await api('/admin/config',{method:'POST',headers:{'Content-Type':'application/json','X-Admin':'1'},body:JSON.stringify(C)});dirty=false;await load();$('#save').disabled=true;$('#save').textContent='Saved'}catch(e){alert('Could not save: '+e.message)}};
+$('#save').onclick=async()=>{try{await api('/admin/config',{method:'POST',headers:J,body:JSON.stringify(C)});dirty=false;await load();$('#save').disabled=true;$('#save').textContent='Saved'}catch(e){alert('Couldn’t save your changes: '+e.message)}};
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 setInterval(async()=>{try{const d=await api('/admin/data');info.phones=d.phones;info.online=d.online;info.app=d.app;info.seen=d.seen;stat()}catch{}},3000);
 load();

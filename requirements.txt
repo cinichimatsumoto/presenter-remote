@@ -1,7 +1,8 @@
 aiohttp
+certifi
 pynput
 qrcode
-pywebview
+pywebview; sys_platform != "win32"
 pystray
 Pillow
 psutil; sys_platform == "win32"

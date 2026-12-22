@@ -4,17 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0F1115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Presenter Remote">
 <title>Presenter Remote</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:#0F1115;color:#F2F4F7;font:400 15px Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
 #app{height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(24px,env(safe-area-inset-top)) 18px 0}
-header{display:flex;justify-content:space-between;align-items:center;min-height:44px}
-#v{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding-bottom:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+header>div:first-child{min-width:0}#hn,#ap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr{display:flex;gap:8px;align-items:center;flex:none}
+#v{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding-bottom:14px;overflow-y:auto}
 .b{font-weight:600}.m{color:#9AA3B2;font-size:12px;line-height:16px}
+.sec{color:#9AA3B2;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.sep{display:flex;align-items:center;gap:12px;color:#9AA3B2;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin:4px 0}
+.sep:before,.sep:after{content:"";flex:1;height:1px;background:#2F3643}
 .card{background:#1A1D24;border-radius:16px;padding:16px;border:0}
-.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:6px 10px;font-size:12px;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap}
 .ok{background:#12301F;color:#5BE39A}.wait{background:#3A2E10;color:#FFC857}.bad{background:#3A1515;color:#FF9A9A}
 .dot{width:8px;height:8px;border-radius:50%;background:#3DD68C}
 nav{display:flex;margin:auto -18px 0;background:#14171D;border-top:1px solid #262B35;padding-bottom:env(safe-area-inset-bottom)}
@@ -23,60 +33,77 @@ nav .on{color:#6DB3FF}
 .pr{flex:1;display:flex;gap:12px;align-items:center}
 .pr button{flex:1;height:min(62vh,420px);border-radius:28px;border:1px solid #2F3643;background:#1A1D24;display:flex;align-items:center;justify-content:center}
 .pr .nx{background:#1F6FEB;border:0;color:#fff}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow:auto}
-.g button{height:104px;text-align:left;display:flex;align-items:flex-end;font-weight:600}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g button{height:96px;text-align:left;display:flex;align-items:flex-end;font-weight:600}
 .mid{flex:1;display:flex;align-items:center;justify-content:center;gap:20px}
 .rb{border-radius:50%;border:0;background:#1A1D24;display:flex;align-items:center;justify-content:center}
 .r3{display:flex;gap:12px;align-items:center;margin-top:12px}
-.r3 button{height:52px;border:0;border-radius:14px;background:#262B35;display:flex;align-items:center;justify-content:center}
-.tp{flex:1;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #2F3643;text-align:center}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.two button{height:72px;font-weight:600}
-.row{display:flex;justify-content:space-between;align-items:center}
+.r3 button{height:52px;border:0;border-radius:14px;background:#262B35;display:flex;align-items:center;justify-content:center}.r3 input{flex:1}
+.tp{flex:1;min-height:160px;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #2F3643;text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.keys button{height:44px;border-radius:12px;font-weight:600}
-input[type=range]{width:100%;accent-color:#6DB3FF;height:32px;margin:0}.r3 input{flex:1}
-[hidden]{display:none!important}.hb{width:44px;height:44px;border-radius:12px;border:0;background:#1A1D24;display:flex;align-items:center;justify-content:center}
+input[type=range]{width:100%;accent-color:#6DB3FF;height:32px;margin:0}
+input[type=checkbox]{width:44px;height:24px;accent-color:#6DB3FF;flex:none}
+.hb{width:44px;height:44px;border-radius:12px;border:0;background:#1A1D24;display:flex;align-items:center;justify-content:center;flex:none}
+.hb.on{background:#1B2A44;color:#8CC2FF}
 .mb{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:5}
-#mn{position:fixed;top:0;right:0;bottom:0;width:min(86vw,340px);background:#14171D;z-index:6;padding:max(24px,env(safe-area-inset-top)) 18px 24px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+#mn{position:fixed;top:0;right:0;bottom:0;width:min(88vw,360px);background:#14171D;z-index:6;padding:max(24px,env(safe-area-inset-top)) 18px 24px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+.list{padding:6px}.opt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:none;text-align:left}
+.opt.on{background:#1B2A44;color:#8CC2FF;font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:#262B35;color:#F2F4F7;padding:10px 16px;border-radius:12px;font-size:13px;z-index:7;max-width:90vw;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
 <div id="app">
-<header><div><div class="b" id="hn" style="font-size:17px">Presenter Remote</div><div class="m" id="ap"></div></div><div style="display:flex;gap:10px;align-items:center"><span class="chip wait" id="st">Connecting…</span><button class="hb" id="hm" aria-label="Menu" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></header>
+<header>
+<div><div class="b" id="hn" style="font-size:17px">Presenter Remote</div><div class="m" id="ap"></div></div>
+<div class="hr"><span class="chip wait" id="st">Connecting…</span><button class="hb" id="lkb" aria-label="Lock to the front app" aria-pressed="false"></button><button class="hb" id="hm" aria-label="Settings" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+</header>
 <main id="v"></main>
 <nav id="n" aria-label="Sections"></nav>
 </div>
 <div class="mb" id="mb" hidden></div>
-<aside id="mn" role="dialog" aria-label="Menu" hidden></aside>
+<aside id="mn" role="dialog" aria-modal="true" aria-label="Settings" hidden></aside>
+<div id="ts" class="toast" role="status" aria-live="polite" hidden></div>
 <script>
 const $=s=>document.querySelector(s);
-const esc=s=>String(s).replace(/</g,'&lt;');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const ic=(p,n=24)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const P={play:'<path d="M6 4l14 8-14 8z"/>',pad:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
 media:'<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',mouse:'<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
-set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',l:'<path d="M15 5l-7 7 7 7"/>',r:'<path d="M9 5l7 7-7 7"/>',
-pv:'<path d="M5 5v14M7 12l10-7v14z"/>',nx:'<path d="M19 5v14M17 12L7 5v14z"/>',mi:'<path d="M5 12h14"/>',pl:'<path d="M12 5v14M5 12h14"/>',snd:'<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/>',pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'};
+l:'<path d="M15 5l-7 7 7 7"/>',r:'<path d="M9 5l7 7-7 7"/>',pv:'<path d="M5 5v14M7 12l10-7v14z"/>',nx:'<path d="M19 5v14M17 12L7 5v14z"/>',mi:'<path d="M5 12h14"/>',pl:'<path d="M12 5v14M5 12h14"/>',
+snd:'<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/>',pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.5-1.4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',check:'<path d="M5 12l5 5 9-10"/>'};
 const TABS={present:['Present',P.play],pad:['Pad',P.pad],media:['Media',P.media],mouse:['Mouse',P.mouse],sounds:['Sounds',P.snd]};
-let T=localStorage.t||'',ws,L=null,pad={pk:'default',labels:[]},mp=null,vo=null,dg={},tab=null,ms=null,st='wait',msg='',app='',vib=localStorage.v!=='0',rt,rp;
+let T=localStorage.t||'',ws,L=null,pad={pk:'default',labels:[]},gpad=[],mp=null,vo=null,dg={},tab=null,ms=null,st='wait',msg='',fapp='',lk='',lkAt=0,synced=false,everOk=false,
+sw=localStorage.sw!=='0',vib=localStorage.v!=='0',rt;
 const ua=navigator.userAgent,DN=/iPad/.test(ua)?'iPad':/iPhone/.test(ua)?'iPhone':/Android/.test(ua)?(/Mobile/.test(ua)?'Android phone':'Android tablet'):'Phone';
 const DID=localStorage.did||(localStorage.did=String(Date.now())+Math.random().toString(36).slice(2,10));
 const q=new URLSearchParams(location.search).get('t');
 if(q){T=q;localStorage.t=q;history.replaceState(0,'','/')}
-function send(o){if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));if(vib&&navigator.vibrate&&!['move','scroll','ping','vol','type'].includes(o.a))navigator.vibrate(12)}}
-const fire=b=>{send({a:b.dataset.a,i:b.dataset.i,k:b.dataset.k,b:b.dataset.b,id:b.dataset.id,pk:b.dataset.a==='pad'?pad.pk:undefined});if(b.dataset.k==='playpause'){if(mp)mp.playing=!mp.playing;media();setTimeout(()=>send({a:'ping',t:Date.now(),pk:pad.pk,m:1}),600)}if(b.dataset.k==='mute'&&vo){vo.m=!vo.m;media()}};
-function status(){const c=$('#st');c.className='chip '+st;
-c.innerHTML=st==='ok'?'<span class="dot"></span>Local · '+(ms??'–')+' ms':st==='wait'?'Connecting…':msg;
-$('#ap').textContent=st==='ok'&&app?'Controlling: '+app:''}
+const nm=a=>(L&&L.names&&L.names[a])||a;
+function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3500)}
+function send(o){if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));if(vib&&navigator.vibrate&&!['move','scroll','ping','vol','type','lock'].includes(o.a))navigator.vibrate(12)}}
+const fire=b=>{send({a:b.dataset.a,i:b.dataset.i,k:b.dataset.k,b:b.dataset.b,id:b.dataset.id,pk:b.dataset.a==='pad'?pad.pk:undefined});
+if(b.dataset.k==='playpause'){if(mp)mp.playing=!mp.playing;media();setTimeout(()=>send({a:'ping',t:Date.now(),pk:pad.pk,m:1}),600)}
+if(b.dataset.k==='mute'&&vo){vo.m=!vo.m;media()}};
+function status(){const c=$('#st');c.className='chip '+(st==='ok'?'ok':st==='bad'?'bad':'wait');
+c.innerHTML=st==='ok'?'<span class="dot"></span>Connected':st==='bad'?esc(msg):(everOk?'Reconnecting…':'Connecting…');
+$('#ap').textContent=st==='ok'?(lk?'Locked to '+nm(lk):fapp?'Following '+nm(fapp):''):'';
+const b=$('#lkb');b.innerHTML=ic(lk?P.lock:P.unlock);b.classList.toggle('on',!!lk);b.setAttribute('aria-pressed',lk?'true':'false');b.setAttribute('aria-label',lk?'Unlock '+nm(lk):'Lock to the front app')}
+function setLock(a){lk=a;localStorage.lock=a;lkAt=Date.now();send({a:'lock',app:a,sw});status();if(!$('#mn').hidden)drawMenu()}
+$('#lkb').onclick=()=>{if(lk)setLock('');else if(fapp)setLock(fapp);else toast('No app detected yet. Bring an app to the front on your computer first.')};
+const grid=(arr,a)=>`<div class="g">${arr.map((l,i)=>`<button class="card" data-a="${a}" data-i="${i}">${esc(l)}</button>`).join('')}</div>`;
 function views(){return{
-present:`<div class="pr"><button data-a="prev" aria-label="Previous">${ic(P.l,88)}</button><button class="nx" data-a="next" aria-label="Next">${ic(P.r,88)}</button></div>`,
-pad:`<div class="m">${pad.pk==='default'?'Buttons for all apps':'Buttons for '+esc(pad.pk)}</div>`+(pad.labels.length?`<div class="g">${pad.labels.map((l,i)=>`<button class="card" data-a="pad" data-i="${i}">${esc(l)}</button>`).join('')}</div>`:'<p class="m">No buttons are set on the computer for this app.</p>'),
+present:`<div class="pr"><button data-a="prev" aria-label="Previous slide">${ic(P.l,88)}</button><button class="nx" data-a="next" aria-label="Next slide">${ic(P.r,88)}</button></div>`,
+pad:`<div class="sec">${lk?'Locked · ':''}${pad.pk==='default'?'All apps':esc(nm(pad.pk))}</div>`+(pad.labels.length?grid(pad.labels,'pad'):'<p class="m">No buttons for this app yet. Add them in Presenter Remote on your computer.</p>')+(gpad.length?`<div class="sep">Global</div>`+grid(gpad,'gpad'):''),
 media:`<div class="card"><div class="b" id="nw" style="min-height:20px"></div><input type="range" id="tl" min="0" max="0" step="1" value="0" aria-label="Playback position" style="margin-top:8px"><div class="row m"><span id="te">0:00</span><span id="td">0:00</span></div></div>
 <div class="mid"><button class="rb" style="width:80px;height:80px" data-a="media" data-k="prev" aria-label="Previous track">${ic(P.pv,32)}</button><button class="rb" id="pp" style="width:112px;height:112px;background:#1F6FEB;color:#fff" data-a="media" data-k="playpause" aria-label="Play or pause"></button><button class="rb" style="width:80px;height:80px" data-a="media" data-k="next" aria-label="Next track">${ic(P.nx,32)}</button></div>
 <div class="card"><div class="row"><span class="b">Volume</span><span class="m" id="vl"></span></div><div class="r3"><button id="mu" style="width:96px" data-a="media" data-k="mute"></button><input type="range" id="vs" min="0" max="100" step="1" aria-label="Volume"></div></div>`,
-mouse:`<div id="tp" class="card tp"><div style="color:#6DB3FF">${ic(P.mouse,40)}</div><div class="b">Trackpad</div><div class="m" style="padding:0 16px">Tap to click, two-finger tap to right-click, two fingers to scroll, tap then hold and drag to drag</div></div>
-<div class="keys">${[['esc','Esc','Escape'],['tab','Tab','Tab'],['left','←','Left'],['up','↑','Up'],['enter','Enter','Enter'],['backspace','⌫','Backspace'],['down','↓','Down'],['right','→','Right']].map(([k,l,n])=>`<button class="card" data-a="key" data-k="${k}" aria-label="${n}">${l}</button>`).join('')}</div>
+mouse:`<div id="tp" class="card tp"><div style="color:#6DB3FF">${ic(P.mouse,40)}</div><div class="b">Trackpad</div><div class="m" style="padding:0 16px">Tap to click · Two-finger tap to right-click<br>Two fingers to scroll · Tap, hold and drag to drag</div></div>
+<div class="keys">${[['esc','Esc','Escape'],['tab','Tab','Tab'],['left','←','Left arrow'],['up','↑','Up arrow'],['enter','Enter','Enter'],['backspace','⌫','Backspace'],['down','↓','Down arrow'],['right','→','Right arrow']].map(([k,l,n])=>`<button class="card" data-a="key" data-k="${k}" aria-label="${n}">${l}</button>`).join('')}</div>
 <button class="card b" id="kbd">Keyboard</button><textarea id="ki" aria-label="Keyboard input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0"></textarea>`,
-sounds:(L.sounds&&L.sounds.length?`<div class="g">${L.sounds.map(s=>`<button class="card" data-a="sound" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>`:'<p class="m">No sounds yet. Add them on the computer.</p>')+`<button class="card b" data-a="sstop" style="margin-top:auto">Stop all sounds</button>`
+sounds:(L.sounds&&L.sounds.length?grid(L.sounds.map(s=>s.name),'sound').replace(/data-i="(\d+)"/g,(_,i)=>`data-id="${esc(L.sounds[i].id)}"`):'<p class="m">No sounds yet. Add sounds in Presenter Remote on your computer.</p>')+`<button class="card b" data-a="sstop" style="margin-top:auto">Stop all</button>`
 }}
 const ft=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function media(){const g=id=>document.getElementById(id),p=g('pp');if(p)p.innerHTML=ic(mp&&mp.playing?P.pause:P.play,48);
@@ -89,11 +116,10 @@ tl.onchange=()=>{send({a:'seek',pos:+tl.value});if(mp)mp.pos=+tl.value;setTimeou
 vs.oninput=()=>{dg.vs=1;$('#vl').textContent=vs.value+'%';if(Date.now()-lt>80){lt=Date.now();send({a:'vol',v:+vs.value})}};
 vs.onchange=()=>{send({a:'vol',v:+vs.value});if(vo){vo.v=+vs.value;vo.m=false}setTimeout(()=>dg.vs=0,1200)}}
 function render(){if(!L)return;const tabs=L.tabs.filter(t=>TABS[t]);if(!tabs.length)tabs.push('present');if(!tabs.includes(tab))tab=tabs[0];
-$('#n').innerHTML=tabs.map(t=>`<button data-t="${t}"${t===tab?' class="on"':''}>${ic(TABS[t][1])}${TABS[t][0]}</button>`).join('');
+$('#n').innerHTML=tabs.map(t=>`<button data-t="${t}"${t===tab?' class="on" aria-current="page"':''}>${ic(TABS[t][1])}${TABS[t][0]}</button>`).join('');
 $('#v').innerHTML=views()[tab];
 if(tab==='mouse'){tpInit();kbInit()}
-if(tab==='media'){media();mediaInit();send({a:'ping',t:Date.now(),pk:pad.pk,m:1})}
-}
+if(tab==='media'){media();mediaInit();send({a:'ping',t:Date.now(),pk:pad.pk,m:1})}}
 function tpInit(){const e=$('#tp'),a={x:0,y:0,s:0};let s=null,last=0,drag=false,ht;
 e.ontouchstart=v=>{v.preventDefault();const n=v.touches.length,f=v.touches[0];
 if(!s){s={max:n,x:f.clientX,y:f.clientY,t:Date.now(),mv:0,dt:n===1&&Date.now()-last<300};
@@ -114,28 +140,40 @@ $('#kbd').onclick=()=>{R();k.focus()};
 k.addEventListener('keydown',e=>{const m={Backspace:'backspace',Enter:'enter',Tab:'tab',Escape:'esc',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.key];if(m){e.preventDefault();send({a:'key',k:m})}});
 k.addEventListener('input',e=>{if(e.isComposing)return;if(e.inputType==='insertText'&&e.data)send({a:'type',text:e.data});else if(e.inputType==='insertLineBreak')send({a:'key',k:'enter'});else if(e.inputType==='deleteContentBackward')send({a:'key',k:'backspace'});R()});
 k.addEventListener('compositionend',e=>{if(e.data)send({a:'type',text:e.data});R()})}
-function conn(){clearTimeout(rt);st='wait';status();
+function conn(){clearTimeout(rt);st='wait';synced=false;status();
 ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws?t='+encodeURIComponent(T)+'&id='+DID+'&n='+encodeURIComponent(DN));
 ws.onmessage=e=>{const m=JSON.parse(e.data);
-if(m.layout){L=m.layout;pad=L.pad;app=L.app||'';$('#hn').textContent=L.host;st='ok';render();status()}
-if(m.pong){ms=Date.now()-m.pong;app=m.app;mp=m.media||null;vo=m.vol||vo;st='ok';status();media();if(m.pad){pad=m.pad;if(tab==='pad')render()}}};
-ws.onclose=e=>{ms=null;st='bad';if(e.code===4401){msg='Not paired';status();$('#v').innerHTML='<p class="m">Open the pairing link shown on the computer.</p>';return}
-msg='Disconnected';status();rt=setTimeout(conn,1500)}}
+if(m.layout){L=m.layout;pad=L.pad;gpad=L.gpad||[];fapp=L.app||'';
+if(!synced){synced=true;const s=localStorage.lock||'';if(s){lk=s;lkAt=Date.now();send({a:'lock',app:s,sw})}else lk=L.lock||''}else lk=L.lock||'';
+$('#hn').textContent=L.host;st='ok';everOk=true;render();status();if(!$('#mn').hidden)drawMenu()}
+if(m.pong){ms=Date.now()-m.pong;fapp=m.app;if(m.lock!==undefined&&Date.now()-lkAt>2500)lk=m.lock;mp=m.media||null;vo=m.vol||vo;st='ok';status();media();if(m.pad){pad=m.pad;if(tab==='pad')render()}}
+if(m.err)toast(m.err)};
+ws.onclose=e=>{ms=null;if(e.code===4401){st='bad';msg='Not paired';status();$('#v').innerHTML='<div class="card"><div class="b">This phone isn’t paired yet</div><p class="m" style="margin:8px 0 0">Scan the QR code in Presenter Remote on your computer, or open its pairing link on this phone.</p></div>';$('#n').innerHTML='';return}
+st='wait';status();rt=setTimeout(conn,1500)}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
-const b=e.target.closest('[data-a]');if(b&&!b.hasAttribute('data-rep'))fire(b)});
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-rep]');if(b){fire(b);rp=setInterval(()=>fire(b),180)}});
-['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>clearInterval(rp)));
+const b=e.target.closest('[data-a]');if(b)fire(b)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))conn()});
 setInterval(()=>{if(mp&&mp.playing&&mp.dur&&!dg.tl){mp.pos=Math.min(mp.dur,mp.pos+.5);media()}},500);
 setInterval(()=>send({a:'ping',t:Date.now(),pk:pad.pk,m:tab==='media'?1:0}),2000);
-function menu(open){const m=$('#mn');m.hidden=$('#mb').hidden=!open;if(!open){$('#hm').focus();return}
-m.innerHTML=`<div class="row"><div class="b" style="font-size:17px">Menu</div><button class="hb" id="mx" aria-label="Close menu">${ic('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-<div class="card"><div class="b">${L?esc(L.host):'Not connected'}</div><div class="m">${L?esc(L.os)+' · ':''}This phone: ${esc(DN)}</div></div>
-<label class="card row"><span class="b">Vibrate on press</span><input type="checkbox" id="vb" style="width:44px;height:24px;accent-color:#6DB3FF"${vib?' checked':''}></label>
-<button class="card b" id="fg" style="text-align:left">Forget this computer</button>`;
-$('#mx').onclick=()=>menu(false);$('#vb').onchange=e=>{vib=e.target.checked;localStorage.v=vib?1:0};$('#fg').onclick=()=>{localStorage.removeItem('t');location.reload()};$('#mx').focus()}
+function drawMenu(){const m=$('#mn'),keys=[...new Set([...(L?L.apps:[]),...(lk?[lk]:[])])];
+const opt=(v,t)=>`<button class="opt${lk===v?' on':''}" role="radio" aria-checked="${lk===v}" data-lock="${esc(v)}"><span>${esc(t)}</span>${lk===v?ic(P.check,18):''}</button>`;
+m.innerHTML=`<div class="row"><div class="b" style="font-size:17px">Settings</div><button class="hb" id="mx" aria-label="Close settings">${ic(P.x)}</button></div>
+<div class="card"><div class="b">${L?esc(L.host):'Not connected'}</div><div class="m">${L?esc(L.os)+(ms==null?'':' · Latency '+ms+' ms'):''}</div></div>
+<div class="sec">App lock</div>
+<div class="card list" role="radiogroup" aria-label="App lock">${opt('','Follow the front app')}${keys.map(k=>opt(k,nm(k))).join('')}</div>
+<label class="card row"><span><span class="b">Switch to the locked app</span><br><span class="m">Briefly brings it to the front to send each button, then switches back.</span></span><input type="checkbox" id="sw"${sw?' checked':''}></label>
+<div class="sec">Preferences</div>
+<label class="card row"><span class="b">Vibrate on tap</span><input type="checkbox" id="vb"${vib?' checked':''}></label>
+<button class="card b" id="fg" style="text-align:left;color:#FF9A9A">Forget this computer</button>`;
+$('#mx').onclick=()=>menu(false);
+$('#sw').onchange=e=>{sw=e.target.checked;localStorage.sw=sw?1:0;if(lk)send({a:'lock',app:lk,sw})};
+$('#vb').onchange=e=>{vib=e.target.checked;localStorage.v=vib?1:0};
+$('#fg').onclick=()=>{localStorage.removeItem('t');location.reload()};
+m.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>setLock(b.dataset.lock))}
+function menu(open){$('#mn').hidden=$('#mb').hidden=!open;if(!open){$('#hm').focus();return}drawMenu();$('#mx').focus()}
 $('#hm').onclick=()=>menu(true);$('#mb').onclick=()=>menu(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#mn').hidden)menu(false)});
+status();
 conn();
 </script>
 </body>

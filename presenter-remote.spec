@@ -1,16 +1,18 @@
 # Build with:  pyinstaller presenter-remote.spec --noconfirm
 import os, sys
 sys.path.insert(0, os.getcwd())
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 from version import VERSION
 
-hidden = collect_submodules("pynput") + collect_submodules("pystray") + collect_submodules("webview")
+hidden = ["certifi"] + collect_submodules("pynput") + collect_submodules("pystray")
+if sys.platform != "win32":  # Windows shows the settings in an Edge/Chrome app window, so it needs no webview or .NET
+    hidden += collect_submodules("webview")
 if sys.platform == "win32":
     hidden += collect_submodules("winsdk") + ["comtypes", "pycaw", "psutil"]
 if sys.platform == "darwin":
     hidden += ["AppKit", "Foundation", "Quartz", "WebKit", "objc", "ApplicationServices"]
 
-datas = [("web", "web"), ("config.default.json", ".")]
+datas = [("web", "web"), ("config.default.json", ".")] + collect_data_files("certifi")
 if os.path.exists("repo.txt"):
     datas.append(("repo.txt", "."))
 icon = next((f for f in ("icon.ico" if sys.platform == "win32" else "icon.icns",) if os.path.exists(f)), None)

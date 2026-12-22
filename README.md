@@ -5,7 +5,7 @@ Control a Windows or macOS computer from a phone or tablet: slide buttons, per-a
 ## Install (people using it)
 1. Open this repository's **Releases** page and download the zip for your computer:
    `PresenterRemote-windows-x64.zip`, `PresenterRemote-macos-arm64.zip` (Apple Silicon) or `PresenterRemote-macos-x64.zip` (Intel Mac).
-2. Unzip it. Put the app somewhere you can write to (macOS: the Applications folder; Windows: any normal folder such as your user folder, not Program Files).
+2. Unzip it into a folder on your computer's own drive (macOS: the Applications folder; Windows: a normal folder such as `C:\Users\<you>\PresenterRemote`). Don't run it from a cloud-synced or network drive such as Google Drive, OneDrive or a network share; Windows can block programs there and updates can't be written. On Windows, right-click the downloaded zip, choose Properties and tick Unblock before unzipping.
 3. Start **PresenterRemote**. A tray icon appears and the settings window opens. Open "Pair a phone" and scan the QR code with a phone on the same Wi-Fi.
 
 The app is not signed by a paid developer account, so the first start shows a warning:
@@ -48,16 +48,21 @@ Starts in the background with a tray icon; `--foreground` stays in the terminal,
 To build locally: `pip install pyinstaller pillow`, `python tools/make_icon.py`, `pyinstaller presenter-remote.spec`.
 
 ## Using it
-**Host settings window**
-- **Apps and buttons:** keys and Pad buttons for "All apps" and for specific apps (the app in front on the computer decides which Pad the phone shows). Click a key box and press the keys. Pad button types: Keys, Action (follows the app's keys), Text (types it), Open (opens a link, file or app).
-- **Phones:** each phone that connects is listed; rename it and choose its tabs (Present, Pad, Media, Mouse, Sounds).
-- **Soundboard:** add mp3 or wav sounds from a link or from a file, name them, test them. They play through this computer.
-- **Pair a phone:** QR code and link; "Create a new link" signs out all phones.
-- **About and updates:** version, check for updates, install.
+**Settings window** (tray icon > Open Settings)
+- **Profiles:** shortcuts and Pad buttons for the Default profile and for specific apps. The phone follows the app in front (or the app you lock, see below) and shows that app's profile. Click a shortcut field and press the keys. Pad button types: Shortcut, Action (follows the profile's shortcuts), Text (types it), Open (opens a link, file or app).
+  **Global buttons** appear on every phone's Pad tab below a separator, in every app, and always send to the app in front.
+- **Devices:** each phone that connects is listed; rename it and choose its tabs (Present, Pad, Media, Mouse, Sounds).
+- **Soundboard:** add MP3 or WAV sounds from a link or a file, name them and test them. They play through this computer.
+- **Pairing:** QR code and link; "Generate new link" signs out every device.
+- **Updates:** version, check for updates, install.
 
-**On the phone:** tabs along the bottom; the menu button (top right) holds vibration and "Forget this computer". Media follows the host's playback (Windows: any app that reports to the system media controls; macOS: Spotify and Apple Music). The Mouse tab is a touchpad: tap = left click, two-finger tap = right click, three-finger tap = middle click, two fingers = scroll, tap then hold and drag = drag.
+**On the phone**
+- Tabs along the bottom. The lock button (top right) pins the app you were using, so the phone keeps showing that app's profile; tap it again to unlock. Settings (menu button) lets you pick another app to lock to, and turn "Switch to the locked app" on or off: when on, each button briefly brings the locked app to the front, sends, and returns you to your previous window.
+- **Media** follows the computer's playback (Windows: any app that reports to the system media controls; macOS: Spotify and Apple Music). **Mouse** is a touchpad: tap = left click, two-finger tap = right click, three-finger tap = middle click, two fingers = scroll, tap then hold and drag = drag.
 
 ## Notes
 - Traffic stays on your Wi-Fi and is not encrypted. Keep the pairing link private.
+- On Windows the settings open in an Edge (or Chrome) app window, which every Windows 10/11 PC has. On macOS they use the built-in web view.
+- Switching to a locked app is checked only in part; if it can't reach the app, the phone shows a message. Windows may refuse to bring some apps to the front.
 - Not built yet: internet backup (relay) and approving new phones.
 - The build workflow was checked only in part: the packaging layout was verified on Linux and the update logic with a simulated GitHub, but the Windows and macOS builds and a real update have not been run.

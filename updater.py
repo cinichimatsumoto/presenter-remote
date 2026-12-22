@@ -27,8 +27,21 @@ def vtuple(v):
     return tuple(int(x) for x in (re.findall(r"\d+", str(v).split("-")[0]) + ["0", "0", "0"])[:3])
 
 
+def ssl_context():
+    """The computer's own trusted certificates plus certifi's list. The packaged app and some Pythons (for example python.org builds on a Mac)
+    have no system certificates, and company proxies or antivirus tools add their own, so both are needed."""
+    import ssl
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    return ctx
+
+
 def _get(url, timeout=20):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "presenter-remote", "Accept": "application/vnd.github+json"}), timeout=timeout)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "presenter-remote", "Accept": "application/vnd.github+json"}), timeout=timeout, context=ssl_context())
 
 
 def check():
@@ -36,11 +49,11 @@ def check():
     out = {"current": VERSION, "available": False}
     r = repo()
     if not r:
-        return {**out, "error": "No GitHub repository is set for updates."}
+        return {**out, "error": "No update source is configured."}
     try:
         d = json.load(_get(f"https://api.github.com/repos/{r}/releases/latest"))
     except Exception as e:
-        return {**out, "error": f"Could not reach GitHub: {e}"}
+        return {**out, "error": f"Couldn’t reach GitHub: {e}"}
     name = f"PresenterRemote-{platform_tag()}.zip"
     assets = {a["name"]: a["browser_download_url"] for a in d.get("assets", [])}
     latest = str(d.get("tag_name", "")).lstrip("v")
@@ -51,7 +64,7 @@ def check():
 def download(info, data):
     """Download, verify and unpack the new version into <data>/update/new."""
     if not info.get("url") or not info.get("sha_url"):
-        raise RuntimeError("The release is missing its download or checksum file.")
+        raise RuntimeError("This release is missing its download or checksum file.")
     dest = Path(data) / "update"
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
@@ -61,7 +74,7 @@ def download(info, data):
     want = _get(info["sha_url"]).read().decode().split()[0].lower()
     if hashlib.sha256(zp.read_bytes()).hexdigest() != want:
         shutil.rmtree(dest, ignore_errors=True)
-        raise RuntimeError("The download did not match its checksum, so it was discarded.")
+        raise RuntimeError("The download didn’t match its checksum and was discarded.")
     out = dest / "new"
     if platform.system() == "Darwin":
         subprocess.run(["ditto", "-x", "-k", str(zp), str(out)], check=True)  # keeps permissions and links
@@ -87,12 +100,12 @@ def staged(data):
 def apply(data):
     """Start a helper that replaces this app after it quits, then relaunches it. The caller must exit right after."""
     if not FROZEN:
-        raise RuntimeError("Updates install in the packaged app only. Download the newest release from GitHub.")
+        raise RuntimeError("Automatic updates are only available in the packaged app. Download the latest release from GitHub.")
     upd, pid, tmp = Path(data) / "update", os.getpid(), Path(tempfile.gettempdir())
     if platform.system() == "Windows":
         target, new = Path(sys.executable).parent, upd / "new" / "PresenterRemote"
         if not os.access(target, os.W_OK):
-            raise PermissionError(f"Cannot write to {target}. Move the app to a folder you own.")
+            raise PermissionError(f"Presenter Remote can’t write to {target}. Move the app to a folder you own.")
         bat = tmp / "presenter-remote-update.bat"
         bat.write_text(f'''@echo off
 :wait
@@ -110,7 +123,7 @@ rmdir /s /q "{upd}"
     elif platform.system() == "Darwin":
         target, new = Path(sys.executable).resolve().parents[2], upd / "new" / "PresenterRemote.app"
         if not os.access(target.parent, os.W_OK):
-            raise PermissionError(f"Cannot write to {target.parent}. Move the app to Applications or a folder you own.")
+            raise PermissionError(f"Presenter Remote can’t write to {target.parent}. Move the app to Applications or a folder you own.")
         sh = tmp / "presenter-remote-update.sh"
         sh.write_text(f'''#!/bin/bash
 while kill -0 {pid} 2>/dev/null; do sleep 0.5; done
@@ -125,4 +138,4 @@ open "{target}"
 ''')
         subprocess.Popen(["/bin/bash", str(sh)], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
-        raise RuntimeError("Automatic updates are available on Windows and macOS.")
+        raise RuntimeError("Automatic updates are available on Windows and macOS only.")

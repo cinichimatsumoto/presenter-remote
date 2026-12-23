@@ -41,7 +41,11 @@ nav .on{color:#6DB3FF}
 .r3 button{height:52px;border:0;border-radius:14px;background:#262B35;display:flex;align-items:center;justify-content:center}.r3 input{flex:1}
 .tp{flex:1;min-height:160px;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #2F3643;text-align:center}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.keys button{height:44px;border-radius:12px;font-weight:600}
+.kb{display:flex;flex-direction:column;gap:6px}
+.k5,.k6{display:grid;gap:6px}.k5{grid-template-columns:1.7fr repeat(4,1fr)}.k6{grid-template-columns:repeat(6,1fr)}
+.kb button{height:38px;border:0;border-radius:10px;background:#1A1D24;font-size:13px;font-weight:600;padding:0 4px;white-space:nowrap}
+.kb button.on{background:#1B2A44;color:#8CC2FF}.kb #kbd{background:#1F6FEB;color:#fff}
+.scs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.scs button{flex:none;padding:0 12px}
 input[type=range]{width:100%;accent-color:#6DB3FF;height:32px;margin:0}
 input[type=checkbox]{width:44px;height:24px;accent-color:#6DB3FF;flex:none}
 .hb{width:44px;height:44px;border-radius:12px;border:0;background:#1A1D24;display:flex;align-items:center;justify-content:center;flex:none}
@@ -101,8 +105,10 @@ media:`<div class="card"><div class="b" id="nw" style="min-height:20px"></div><i
 <div class="mid"><button class="rb" style="width:80px;height:80px" data-a="media" data-k="prev" aria-label="Previous track">${ic(P.pv,32)}</button><button class="rb" id="pp" style="width:112px;height:112px;background:#1F6FEB;color:#fff" data-a="media" data-k="playpause" aria-label="Play or pause"></button><button class="rb" style="width:80px;height:80px" data-a="media" data-k="next" aria-label="Next track">${ic(P.nx,32)}</button></div>
 <div class="card"><div class="row"><span class="b">Volume</span><span class="m" id="vl"></span></div><div class="r3"><button id="mu" style="width:96px" data-a="media" data-k="mute"></button><input type="range" id="vs" min="0" max="100" step="1" aria-label="Volume"></div></div>`,
 mouse:`<div id="tp" class="card tp"><div style="color:#6DB3FF">${ic(P.mouse,40)}</div><div class="b">Trackpad</div><div class="m" style="padding:0 16px">Tap to click · Two-finger tap to right-click<br>Two fingers to scroll · Tap, hold and drag to drag</div></div>
-<div class="keys">${[['esc','Esc','Escape'],['tab','Tab','Tab'],['left','←','Left arrow'],['up','↑','Up arrow'],['enter','Enter','Enter'],['backspace','⌫','Backspace'],['down','↓','Down arrow'],['right','→','Right arrow']].map(([k,l,n])=>`<button class="card" data-a="key" data-k="${k}" aria-label="${n}">${l}</button>`).join('')}</div>
-<button class="card b" id="kbd">Keyboard</button><textarea id="ki" aria-label="Keyboard input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0"></textarea>`,
+<div class="kb">
+<div class="k5"><button id="kbd">Keyboard</button>${[['ctrl','Ctrl','Control'],['alt',isMac()?'Opt':'Alt',isMac()?'Option':'Alt'],['shift','Shift','Shift'],['cmd',isMac()?'Cmd':'Win',isMac()?'Command':'Windows key']].map(([m,l,n])=>`<button data-m="${m}" aria-pressed="false" aria-label="${n}, applies to the next key">${l}</button>`).join('')}</div>
+<div class="k6">${[['esc','Esc','Escape'],['tab','Tab','Tab'],['left','←','Left arrow'],['up','↑','Up arrow'],['down','↓','Down arrow'],['right','→','Right arrow'],['delete','Del','Delete'],['home','Home','Home'],['end','End','End'],['page_up','PgUp','Page up'],['page_down','PgDn','Page down'],['f5','F5','F5']].map(([k,l,n])=>`<button data-hk="${k}" aria-label="${n}">${l}</button>`).join('')}</div>
+<div class="scs">${[['copy','Copy'],['paste','Paste'],['cut','Cut'],['undo','Undo'],['all','Select all'],['save','Save'],['find','Find'],['switch','Switch app']].map(([k,l])=>`<button data-sc="${k}">${l}</button>`).join('')}</div></div><textarea id="ki" aria-label="Keyboard input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0"></textarea>`,
 sounds:(L.sounds&&L.sounds.length?grid(L.sounds.map(s=>s.name),'sound').replace(/data-i="(\d+)"/g,(_,i)=>`data-id="${esc(L.sounds[i].id)}"`):'<p class="m">No sounds yet. Add sounds in Presenter Remote on your computer.</p>')+`<button class="card b" data-a="sstop" style="margin-top:auto">Stop all</button>`
 }}
 const ft=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -135,10 +141,16 @@ else if(s&&s.mv<10&&Date.now()-s.t<300){send({a:'click',b:s.max>=3?'middle':s.ma
 else last=0;
 s=null};
 e.ontouchcancel=()=>{clearTimeout(ht);if(drag)send({a:'mup'});drag=false;s=null}}
-function kbInit(){const k=$('#ki'),Z='\u200b',R=()=>{k.value=Z;k.setSelectionRange(1,1)};
+const isMac=()=>!!L&&L.os==='macOS',MODS=['ctrl','alt','shift','cmd'],mods=new Set();
+function modUI(){document.querySelectorAll('[data-m]').forEach(b=>{const on=mods.has(b.dataset.m);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
+function sendKey(k){send({a:'key',k:[...MODS.filter(m=>mods.has(m)),k].join('+')});if(mods.size){mods.clear();modUI()}}
+function shortcut(k){const p=isMac()?'cmd':'ctrl',m={copy:'c',paste:'v',cut:'x',undo:'z',all:'a',save:'s',find:'f'};send({a:'key',k:k==='switch'?(isMac()?'cmd+tab':'alt+tab'):p+'+'+m[k]})}
+function kbInit(){const k=$('#ki'),Z='\u200b',R=()=>{k.value=Z;k.setSelectionRange(1,1)};mods.clear();
 $('#kbd').onclick=()=>{R();k.focus()};
-k.addEventListener('keydown',e=>{const m={Backspace:'backspace',Enter:'enter',Tab:'tab',Escape:'esc',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.key];if(m){e.preventDefault();send({a:'key',k:m})}});
-k.addEventListener('input',e=>{if(e.isComposing)return;if(e.inputType==='insertText'&&e.data)send({a:'type',text:e.data});else if(e.inputType==='insertLineBreak')send({a:'key',k:'enter'});else if(e.inputType==='deleteContentBackward')send({a:'key',k:'backspace'});R()});
+k.addEventListener('keydown',e=>{const m={Backspace:'backspace',Enter:'enter',Tab:'tab',Escape:'esc',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.key];if(m){e.preventDefault();sendKey(m)}});
+k.addEventListener('input',e=>{if(e.isComposing)return;
+if(e.inputType==='insertText'&&e.data){if(mods.size&&e.data.length===1)sendKey(e.data.toLowerCase());else send({a:'type',text:e.data})}
+else if(e.inputType==='insertLineBreak')sendKey('enter');else if(e.inputType==='deleteContentBackward')sendKey('backspace');R()});
 k.addEventListener('compositionend',e=>{if(e.data)send({a:'type',text:e.data});R()})}
 function conn(){clearTimeout(rt);st='wait';synced=false;status();
 ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws?t='+encodeURIComponent(T)+'&id='+DID+'&n='+encodeURIComponent(DN));
@@ -151,6 +163,9 @@ if(m.err)toast(m.err)};
 ws.onclose=e=>{ms=null;if(e.code===4401){st='bad';msg='Not paired';status();$('#v').innerHTML='<div class="card"><div class="b">This phone isn’t paired yet</div><p class="m" style="margin:8px 0 0">Scan the QR code in Presenter Remote on your computer, or open its pairing link on this phone.</p></div>';$('#n').innerHTML='';return}
 st='wait';status();rt=setTimeout(conn,1500)}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
+const m=e.target.closest('[data-m]');if(m){mods.has(m.dataset.m)?mods.delete(m.dataset.m):mods.add(m.dataset.m);modUI();return}
+const h=e.target.closest('[data-hk]');if(h){sendKey(h.dataset.hk);return}
+const s=e.target.closest('[data-sc]');if(s){shortcut(s.dataset.sc);return}
 const b=e.target.closest('[data-a]');if(b)fire(b)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))conn()});
 setInterval(()=>{if(mp&&mp.playing&&mp.dur&&!dg.tl){mp.pos=Math.min(mp.dur,mp.pos+.5);media()}},500);

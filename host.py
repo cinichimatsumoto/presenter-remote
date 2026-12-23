@@ -31,6 +31,7 @@ def data_dir():  # settings, sounds and log live here, so updates never touch th
 DATA = data_dir()
 CFG = DATA / "config.json"
 kb, mouse = Keyboard(), Mouse()
+LASTERR = {}
 CLIENTS, LOCKS, SEEN = {}, {}, {}  # SEEN: app key -> name as the system shows it
 OWN = {"presenterremote", "presenter remote", "python", "pythonw"}
 TABS = ("present", "pad", "media", "mouse", "sounds")
@@ -109,6 +110,34 @@ def clean(d, old):
 
 
 # ---------- input ----------
+_ax = (0.0, None)
+AX_MSG = "Presenter Remote isn’t allowed to control this Mac yet. On your Mac, open Presenter Remote and follow the steps at the top of the settings window."
+INPUT = {"move", "scroll", "click", "mdown", "mup", "type", "key", "pad", "gpad", "media"}
+
+
+def ax_trusted(prompt=False):
+    """macOS only: may this app press keys and move the mouse (Accessibility)? None on other systems or if unknown."""
+    global _ax
+    if OS != "Darwin":
+        return None
+    if not prompt and time.time() - _ax[0] < 3:
+        return _ax[1]
+    ok = None
+    try:
+        if prompt:
+            from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+            ok = bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True}))
+        else:
+            import ctypes
+            lib = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+            lib.AXIsProcessTrusted.restype = ctypes.c_bool
+            ok = bool(lib.AXIsProcessTrusted())
+    except Exception:
+        pass
+    _ax = (time.time(), ok)
+    return ok
+
+
 def press(combo):
     parts = [NAMED.get(p.strip().lower(), p.strip().lower()) for p in combo.split("+") if p.strip()]
     if not parts:
@@ -544,7 +573,7 @@ async def layout(cfg, did=None):
     fa = await front()
     pk, pad = pad_for(cfg, l["app"] if l else fa)
     names = {**SEEN, **{k: p["name"] for k, p in cfg["apps"].items() if p.get("name")}}
-    return {"host": socket.gethostname(), "os": OS, "tabs": cfg["devices"].get(did, {}).get("tabs", cfg["tabs"]), "app": fa,
+    return {"host": socket.gethostname(), "os": {"Darwin": "macOS"}.get(OS, OS), "tabs": cfg["devices"].get(did, {}).get("tabs", cfg["tabs"]), "app": fa,
             "lock": l["app"] if l else "", "pad": {"pk": pk, "labels": labels(pad)}, "gpad": labels(cfg["global_pad"]),
             "sounds": [{"id": s["id"], "name": s["name"]} for s in cfg["sounds"]],
             "apps": list(dict.fromkeys([*cfg["apps"], *list(SEEN)[-12:]])), "names": names}
@@ -578,6 +607,8 @@ async def run_button(b, cfg, ws):
 async def act(d, ws, cfg):
     global _want
     a = d.get("a")
+    if (a in INPUT or a in cfg["default"]["keys"]) and ax_trusted() is False:
+        raise RuntimeError(AX_MSG)
     if a == "ping":
         fa, l = await front(), lock_of(ws)
         pk, pad = pad_for(cfg, l["app"] if l else fa)
@@ -652,12 +683,15 @@ async def ws_handler(req):
                 try:
                     await act(json.loads(m.data), ws, load())
                 except Exception as e:
-                    print("error:", e)
-                    try:
-                        await ws.send_json({"err": str(e) if isinstance(e, RuntimeError) else "That didn’t work. Check Presenter Remote on your computer."})
-                    except Exception:
-                        pass
+                    if time.time() - LASTERR.get(ws, 0) > 3:  # one message at a time, not one per touch event
+                        LASTERR[ws] = time.time()
+                        print("error:", e)
+                        try:
+                            await ws.send_json({"err": str(e) if isinstance(e, RuntimeError) else "That didn’t work. Check Presenter Remote on your computer."})
+                        except Exception:
+                            pass
     finally:
+        LASTERR.pop(ws, None)
         CLIENTS.pop(ws, None)
     return ws
 
@@ -701,7 +735,7 @@ async def a_page(req):
 async def a_data(req):
     cfg = load()
     return web.json_response({"cfg": {k: v for k, v in cfg.items() if k not in ("token", "port")}, "seen": [{"k": k, "n": n} for k, n in list(SEEN.items())[-20:]],
-                              "app": await front(), "phones": len(CLIENTS), "online": list(CLIENTS.values()), "url": link(cfg)})
+                              "app": await front(), "phones": len(CLIENTS), "online": list(CLIENTS.values()), "access": ax_trusted(), "url": link(cfg)})
 
 
 @local
@@ -789,6 +823,14 @@ async def a_play(req):
 
 
 @local
+async def a_perm_open(req):
+    if OS == "Darwin":
+        await asyncio.to_thread(ax_trusted, True)  # shows the system prompt if you haven't decided yet
+        subprocess.Popen(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
+    return web.json_response({"ok": True})
+
+
+@local
 async def a_newtoken(req):
     cfg = load()
     cfg["token"] = secrets.token_urlsafe(12)
@@ -804,7 +846,7 @@ def build():
     app.cleanup_ctx.append(upd_loop)
     app.add_routes([web.get("/ws", ws_handler), web.get("/", phone_page), web.get("/admin", a_page), web.get("/admin/data", a_data),
                     web.get("/admin/qr.svg", a_qr), web.post("/admin/config", a_config), web.post("/admin/sound/upload", a_upload), web.post("/admin/sound/link", a_link),
-                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken),
+                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken), web.post("/admin/permissions/open", a_perm_open),
                     web.get("/admin/update", a_upd), web.post("/admin/update/check", a_upd_check), web.post("/admin/update/install", a_upd_install)])
     return app
 
@@ -977,6 +1019,8 @@ if __name__ == "__main__":
             except Exception as e:
                 print("Update not installed:", e)
         app = build()
+        if OS == "Darwin":  # ask for Accessibility access at the first start
+            threading.Timer(3, lambda: ax_trusted() is False and ax_trusted(True)).start()
         if "--no-window" not in argv:
             threading.Timer(1.5, spawn, args=("--window",)).start()
         try:

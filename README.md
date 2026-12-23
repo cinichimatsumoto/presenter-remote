@@ -58,10 +58,11 @@ To build locally: `pip install pyinstaller pillow`, `python tools/make_icon.py`,
 
 **On the phone**
 - Tabs along the bottom. The lock button (top right) pins the app you were using, so the phone keeps showing that app's profile; tap it again to unlock. Settings (menu button) lets you pick another app to lock to, and turn "Switch to the locked app" on or off: when on, each button briefly brings the locked app to the front, sends, and returns you to your previous window.
-- **Media** follows the computer's playback (Windows: any app that reports to the system media controls; macOS: Spotify and Apple Music). **Mouse** is a touchpad: tap = left click, two-finger tap = right click, three-finger tap = middle click, two fingers = scroll, tap then hold and drag = drag.
+- **Media** follows the computer's playback (Windows: any app that reports to the system media controls; macOS: Spotify and Apple Music). **Mouse** is a touchpad: tap = left click, two-finger tap = right click, three-finger tap = middle click, two fingers = scroll, tap then hold and drag = drag. Below it is a compact key bar for keys a phone keyboard lacks: Ctrl, Alt/Option, Shift and Win/Cmd (tap to arm for the next key, which can come from this bar or the phone keyboard), Esc, Tab, arrows, Del, Home, End, PgUp, PgDn and F5, plus quick shortcuts (Copy, Paste, Cut, Undo, Select all, Save, Find, Switch app) that use Cmd on a Mac and Ctrl on Windows.
 
 ## Notes
 - Traffic stays on your Wi-Fi and is not encrypted. Keep the pairing link private.
+- **macOS keys not reaching apps:** macOS only lets Presenter Remote press keys and move the mouse after you allow it under System Settings > Privacy & Security > Accessibility. The settings window shows a banner with the steps until it is allowed, and the phone shows a message. After installing or updating, macOS can treat the app as new: select Presenter Remote in the Accessibility list, click − to remove it, add it again with +, and reopen the app. Signing every build with your own certificate (see above) avoids this. Messages are kept in `~/Library/Application Support/PresenterRemote/host.log`.
 - On Windows the settings open in an Edge (or Chrome) app window, which every Windows 10/11 PC has. On macOS they use the built-in web view.
 - Switching to a locked app is checked only in part; if it can't reach the app, the phone shows a message. Windows may refuse to bring some apps to the front.
 - Not built yet: internet backup (relay) and approving new phones.

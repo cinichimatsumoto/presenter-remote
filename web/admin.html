@@ -43,6 +43,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 </nav>
 <main class="mn">
 <div class="top"><div><h1 class="h" id="ttl" style="margin:0"></h1><div class="m" id="sub"></div></div><button class="btn" id="save" disabled>Saved</button></div>
+<div id="axb"></div>
 <div id="c"></div>
 </main>
 </div>
@@ -103,7 +104,8 @@ return `<div class="card"><div class="b">Presenter Remote ${H(u.version||'')}</d
 ${i.notes?`<div class="card"><div class="b">What’s new in ${H(i.latest)}</div><pre style="white-space:pre-wrap;font:inherit;color:#C3CAD6;margin:8px 0 0">${H(i.notes.slice(0,1200))}</pre></div>`:''}`}
 function secPairing(){return `<div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="background:#fff;color:#0F1115;border-radius:12px;padding:10px;width:180px;height:180px;font-size:12px"><img src="/admin/qr.svg" alt="QR code containing the pairing link" width="160" height="160" onerror="this.replaceWith('The QR code is unavailable. Use the link instead.')"></div><div style="flex:1;min-width:260px"><div class="b">Pairing link</div><div class="m" style="margin-top:2px">Scan the QR code with the phone’s camera, or open this link in its browser.</div><input readonly id="lk" value="${H(info.url||'')}" aria-label="Pairing link" style="margin:10px 0"><div class="row" style="margin:0"><button class="btn" id="cp">Copy link</button><button class="btn alt" id="nt">Generate new link</button></div><div class="m" style="margin-top:10px">Anyone with this link can control this computer, so keep it private. Generating a new link signs out every paired device.</div></div></div>`}
 const TI=['Profiles','Devices','Soundboard','Pairing','Updates'],SU=['Set shortcuts and Pad buttons for each app. Phones switch to the matching profile automatically.','Manage paired phones and choose which tabs each one shows.','Add sounds that any paired phone can play through this computer.','Connect a phone or tablet on the same Wi-Fi network.','Keep Presenter Remote current. Your settings and sounds are preserved.'];
-function stat(){const n=info.phones||0;$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${n} device${n===1?'':'s'} connected<br>Front app: ${info.app?H(info.app):'unknown'}`}
+function axBanner(){return info.access===false?`<div class="card" style="border:1px solid #6B4E16;background:#2A2110"><div class="b">Allow Presenter Remote to control this Mac</div><div class="m sub">Until you do, phones can’t press keys or move the mouse.</div><ol class="m" style="margin:0 0 12px;padding-left:18px"><li>Click Open System Settings.</li><li>Turn on Presenter Remote under Accessibility. If it is already on, or you just installed an update, select it, click − to remove it, then add it again with +.</li><li>Click Check again. If keys still don’t arrive, quit and reopen Presenter Remote.</li></ol><div class="row" style="margin:0"><button class="btn" id="axo">Open System Settings</button><button class="btn alt" id="axc">Check again</button></div></div>`:''}
+function stat(){$('#axb').innerHTML=axBanner();const n=info.phones||0;$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${n} device${n===1?'':'s'} connected<br>Front app: ${info.app?H(info.app):'unknown'}`}
 function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secProfiles,secDevices,secSounds,secPairing,secUpdates][sec]();stat()}
 function addApp(n,disp){n=n.trim().toLowerCase().replace(/\.exe$/,'');if(!n||C.apps[n])return;C.apps[n]={keys:{}};if(disp&&disp!==n)C.apps[n].name=disp;pf=n;mark();draw()}
 async function load(){info=await api('/admin/data');C=info.cfg;C.global_pad=C.global_pad||[];if(pf!=='default'&&!C.apps[pf])pf='default';draw()}
@@ -132,6 +134,8 @@ else if(d.sd!==undefined){C.sounds.splice(+d.sd,1);mark()}
 else if(t.id==='sla'){try{const s=await api('/admin/sound/link',{method:'POST',headers:J,body:JSON.stringify({url:$('#slu').value,name:$('#sln').value})});C.sounds.push(s);draw();msg('Added “'+s.name+'”.')}catch(er){msg(er.message)}return}
 else if(t.id==='uck'){$('#ust').textContent='Checking…';try{up=await api('/admin/update/check',{method:'POST',headers:J})}catch(er){up={error:er.message}}draw();return}
 else if(t.id==='uin'){$('#ust').textContent='Downloading and installing. Presenter Remote will restart.';try{await api('/admin/update/install',{method:'POST',headers:J})}catch(er){$('#ust').textContent=er.message}return}
+else if(t.id==='axo'){try{await api('/admin/permissions/open',{method:'POST',headers:J})}catch(er){}return}
+else if(t.id==='axc'){try{info=await api('/admin/data')}catch(er){}stat();return}
 else if(t.id==='cp'){navigator.clipboard.writeText(info.url);t.textContent='Copied';return}
 else if(t.id==='nt'){if(!confirm('Generating a new link signs out every paired device. Continue?'))return;const r=await api('/admin/newtoken',{method:'POST',headers:{'X-Admin':'1'}});info.url=r.url}
 else return;
@@ -160,7 +164,7 @@ c.addEventListener('focusout',e=>{const t=e.target;if(t.dataset.cap!==undefined)
 document.querySelector('.sb').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){sec=+b.dataset.s;draw();if(sec===4)loadUp().then(draw)}});
 $('#save').onclick=async()=>{try{await api('/admin/config',{method:'POST',headers:J,body:JSON.stringify(C)});dirty=false;await load();$('#save').disabled=true;$('#save').textContent='Saved'}catch(e){alert('Couldn’t save your changes: '+e.message)}};
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
-setInterval(async()=>{try{const d=await api('/admin/data');info.phones=d.phones;info.online=d.online;info.app=d.app;info.seen=d.seen;stat()}catch{}},3000);
+setInterval(async()=>{try{const d=await api('/admin/data');info.phones=d.phones;info.online=d.online;info.access=d.access;info.app=d.app;info.seen=d.seen;stat()}catch{}},3000);
 load();
 </script>
 </body>

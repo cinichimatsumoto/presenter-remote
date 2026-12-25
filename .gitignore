@@ -1,4 +1,5 @@
 config.json
+config.backup.json
 sounds/
 update/
 host.log

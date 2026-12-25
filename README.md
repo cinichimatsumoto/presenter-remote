@@ -48,17 +48,25 @@ Starts in the background with a tray icon; `--foreground` stays in the terminal,
 To build locally: `pip install pyinstaller pillow`, `python tools/make_icon.py`, `pyinstaller presenter-remote.spec`.
 
 ## Using it
+Everything is organized into **remotes**. A remote is one screen on the phone. Present, General, Media, Mouse and Sounds are built in; add your own for any app.
+
 **Settings window** (tray icon > Open Settings)
-- **Profiles:** shortcuts and Pad buttons for the Default profile and for specific apps. The phone follows the app in front (or the app you lock, see below) and shows that app's profile. Click a shortcut field and press the keys. Pad button types: Shortcut, Action (follows the profile's shortcuts), Text (types it), Open (opens a link, file or app).
-  **Global buttons** appear on every phone's Pad tab below a separator, in every app, and always send to the app in front.
-- **Devices:** each phone that connects is listed; rename it and choose its tabs (Present, Pad, Media, Mouse, Sounds).
-- **Soundboard:** add MP3 or WAV sounds from a link or a file, name them and test them. They play through this computer.
-- **Pairing:** QR code and link; "Generate new link" signs out every device.
-- **Updates:** version, check for updates, install.
+- **Remotes:** choose a remote to edit its name, the apps that activate it, whether it is a favorite, whether it shows the global buttons, and its controls in order: button, slide buttons, media controls, touchpad, key bar and keyboard, sound grid, label, divider. A button sends a shortcut, runs an action (follows the remote's shortcuts), types text, opens something or plays a sound. **General** holds the default shortcuts. **Global buttons** form a strip under any remote that shows them.
+- **Devices:** rename phones, choose which remotes each shows, or remove a phone to sign it out.
+- **Soundboard**, **Pairing** and **Updates** work as before.
 
 **On the phone**
-- Tabs along the bottom. The lock button (top right) pins the app you were using, so the phone keeps showing that app's profile; tap it again to unlock. Settings (menu button) lets you pick another app to lock to, and turn "Switch to the locked app" on or off: when on, each button briefly brings the locked app to the front, sends, and returns you to your previous window.
-- **Media** follows the computer's playback (Windows: any app that reports to the system media controls; macOS: Spotify and Apple Music). **Mouse** is a touchpad: tap = left click, two-finger tap = right click, three-finger tap = middle click, two fingers = scroll, tap then hold and drag = drag. Below it is a compact key bar for keys a phone keyboard lacks: Ctrl, Alt/Option, Shift and Win/Cmd (tap to arm for the next key, which can come from this bar or the phone keyboard), Esc, Tab, arrows, Del, Home, End, PgUp, PgDn and F5, plus quick shortcuts (Copy, Paste, Cut, Undo, Select all, Save, Find, Switch app) that use Cmd on a Mac and Ctrl on Windows.
+- The bottom bar has up to four favorite remotes and **All**, which lists every remote.
+- When an app with its own remote comes to the front, that remote opens by itself if you are on General or another app's remote. On Present, Media, Mouse or Sounds you get an "Open" button instead.
+- Buttons in an app's remote are meant for that app: if it isn't in front, the computer switches to it, sends, and switches back. Turn this off in the phone's Settings. The lock button (top right) pins an app.
+- Mouse is a touchpad (tap = left click, two-finger tap = right click, two fingers = scroll, tap then hold and drag = drag) with a key bar. Media follows the computer's playback.
+
+Settings from earlier versions are converted to remotes on first start; a copy of the old file is kept as `config.backup.json`.
+
+## Security and finding your computer
+- Each phone gets its own key when it is paired and keeps it. The pairing link is only used to ask to join: a new device has to be approved in the settings window (a banner appears, and a notification if the window is closed), and optionally needs a PIN (5 wrong PINs block that address for 5 minutes). "Generate new link" replaces the QR code and link; paired phones stay connected. Removing a device under Devices signs it out, and it must be approved again to return.
+- If the computer's address on your Wi-Fi changes, the phone page notices it lost the connection, looks for the computer on the same network and reconnects by itself. The computer also announces a stable name (`presenter-xxxxxx.local`), shown under Pairing, which suits bookmarks and works on iPhone, iPad and most computers but not on some Android phones.
+- A phone can remember several computers: in its Settings menu, Computers lists them (with Online/Offline), switches between them and adds more (paste the other computer's pairing link). Browsers keep each address's data separate, so the list travels with you when you switch, and each computer is paired on its own.
 
 ## Notes
 - Traffic stays on your Wi-Fi and is not encrypted. Keep the pairing link private.

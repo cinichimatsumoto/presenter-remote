@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Presenter Remote host: serves the phone app and the host settings page, and turns phone actions into keys and mouse moves."""
-import asyncio, io, json, os, platform, secrets, shutil, socket, subprocess, sys, threading, time, webbrowser
+import asyncio, hashlib, io, json, os, platform, secrets, shutil, socket, subprocess, sys, threading, time, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -34,7 +34,7 @@ kb, mouse = Keyboard(), Mouse()
 LASTERR = {}
 CLIENTS, LOCKS, SEEN = {}, {}, {}  # SEEN: app key -> name as the system shows it
 OWN = {"presenterremote", "presenter remote", "python", "pythonw"}
-TABS = ("present", "pad", "media", "mouse", "sounds")
+BUILTIN = ("present", "general", "media", "mouse", "sounds")  # remotes that always exist
 SOUNDS = DATA / "sounds"
 AUDIO = {".mp3", ".wav"}
 CTYPES = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav"}
@@ -57,6 +57,36 @@ def save(cfg):
     _cfg = (CFG.stat().st_mtime, cfg)
 
 
+def builtin_remotes(buttons):
+    def r(rid, name, controls, fav, glob=False):
+        return {"id": rid, "name": name, "match": [], "keys": {}, "fav": fav, "global": glob, "controls": controls}
+    return [r("present", "Present", [{"type": "slides"}], True), r("general", "General", buttons, False, True),
+            r("media", "Media", [{"type": "media"}], True), r("mouse", "Mouse", [{"type": "touchpad"}, {"type": "keybar"}], True),
+            r("sounds", "Sounds", [{"type": "sounds"}], True)]
+
+
+def to_remotes(cfg):
+    """Profiles, Pad buttons and tabs become remotes."""
+    if "default" not in cfg:  # the oldest layout
+        cfg["default"] = {"keys": cfg.get("keys", {}), "pad": cfg.pop("pad", [])}
+        cfg["apps"] = {k: {"keys": v} for k, v in cfg.get("apps", {}).items()}
+    old, buttons = cfg.pop("default"), lambda pad: [{"type": "button", **b} for b in pad]
+    cfg["keys"] = old.get("keys", {})
+    remotes = builtin_remotes(buttons(old.get("pad", [])))
+    for k, p in cfg.pop("apps", {}).items():
+        remotes.append({"id": "app-" + secrets.token_hex(3), "name": p.get("name") or k, "match": [k], "keys": p.get("keys", {}),
+                        "fav": False, "global": True, "controls": buttons(p.get("pad", old.get("pad", [])))})
+    cfg["remotes"] = remotes
+    every = ["present", "pad", "media", "mouse", "sounds"]
+
+    def hidden(tabs):
+        out = [x for x in ("present", "media", "mouse", "sounds") if x not in tabs]
+        return out + ([] if "pad" in tabs else ["general"] + [r["id"] for r in remotes[len(BUILTIN):]])
+    cfg["hide_default"] = hidden(cfg.pop("tabs", every))
+    for dv in cfg.get("devices", {}).values():
+        dv["hide"] = hidden(dv.pop("tabs", every))
+
+
 def load():
     global _cfg
     if not CFG.exists():
@@ -65,14 +95,19 @@ def load():
         return _cfg[1]
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
     changed = False
-    if "default" not in cfg:  # older layout: keys / apps / pad
-        cfg["default"] = {"keys": cfg.pop("keys", {}), "pad": cfg.pop("pad", [])}
-        cfg["apps"] = {k: {"keys": v} for k, v in cfg.get("apps", {}).items()}
+    if "remotes" not in cfg:  # convert settings from earlier versions, keeping a copy
+        shutil.copy(CFG, CFG.with_name("config.backup.json"))
+        to_remotes(cfg)
         changed = True
-    cfg.setdefault("apps", {})
+    cfg.setdefault("keys", {})
+    cfg.setdefault("hide_default", [])
     cfg.setdefault("devices", {})
     cfg.setdefault("sounds", [])
     cfg.setdefault("global_pad", [])
+    for k, v in (("host_id", secrets.token_hex(3)), ("require_approval", True), ("pin", "")):
+        if k not in cfg:
+            cfg[k] = v
+            changed = True
     if not cfg.get("token"):
         cfg["token"] = secrets.token_urlsafe(12)
         changed = True
@@ -85,34 +120,48 @@ def load():
 
 def clean(d, old):
     keys = lambda k: {str(a): str(v).strip() for a, v in k.items() if str(v).strip()}
-    def pad(l):
-        out = []
-        for b in l:
-            label = str(b.get("label", "")).strip()[:40]
-            if label:
-                k = next((k for k in ("keys", "text", "open", "action") if k in b), "keys")
-                out.append({"label": label, k: str(b.get(k, ""))})
-        return out
+    safe_id = lambda s: "".join(c for c in str(s) if c.isalnum() or c in "-_")[:40]
+
+    def button(b):
+        k = next((k for k in ("keys", "text", "open", "action", "sound") if k in b), "keys")
+        return {"label": str(b.get("label", "")).strip()[:40] or "Button", k: str(b.get(k, ""))}
+
+    def control(c):
+        kind = c.get("type")
+        if kind == "button":
+            return {"type": kind, **button(c)}
+        if kind == "label":
+            return {"type": kind, "text": str(c.get("text", ""))[:60]}
+        return {"type": kind} if kind in ("slides", "media", "touchpad", "keybar", "sounds", "divider") else None
+
+    remotes = {}
+    for r in d.get("remotes", []):
+        rid = safe_id(r.get("id", ""))
+        if rid and rid not in remotes:
+            match = [str(m).strip().lower().removesuffix(".exe") for m in r.get("match", [])]
+            remotes[rid] = {"id": rid, "name": str(r.get("name", "")).strip()[:30] or "Remote", "match": list(dict.fromkeys(m for m in match if m)),
+                            "keys": keys(r.get("keys", {})), "fav": bool(r.get("fav")), "global": bool(r.get("global")),
+                            "controls": [x for x in map(control, r.get("controls", [])) if x]}
+    for r in old["remotes"]:  # built-in remotes can't be deleted
+        if r["id"] in BUILTIN:
+            remotes.setdefault(r["id"], r)
+    hide = lambda l: [i for i in map(safe_id, l) if i in remotes]
     snd = {s["id"]: s for s in old["sounds"]}
-    out = {"port": old["port"], "token": old["token"],
-           "tabs": [t for t in d.get("tabs", []) if t in TABS], "auto_update": bool(d.get("auto_update", old.get("auto_update", True))),
-           "devices": {i: {"name": str(v.get("name", "Phone"))[:30], "tabs": [t for t in v.get("tabs", []) if t in TABS]}
-                       for i, v in d.get("devices", {}).items() if i in old["devices"]},
-           "default": {"keys": keys(d["default"]["keys"]), "pad": pad(d["default"]["pad"])}, "apps": {},
-           "sounds": [{**snd[s["id"]], "name": str(s.get("name", "Sound")).strip()[:40] or "Sound"} for s in d.get("sounds", []) if s.get("id") in snd],
-           "global_pad": [b for b in pad(d.get("global_pad", [])) if "action" not in b]}
-    for n, p in d["apps"].items():
-        n = str(n).lower().strip()
-        if n:
-            out["apps"][n] = {"keys": keys(p.get("keys", {})), **({"pad": pad(p["pad"])} if "pad" in p else {}),
-                              **({"name": str(p["name"]).strip()[:30]} if str(p.get("name", "")).strip() else {})}
-    return out
+    pin = "".join(c for c in str(d.get("pin", "")) if c.isdigit())[:8]
+    return {"port": old["port"], "token": old["token"], "host_id": old["host_id"], "pin": pin if len(pin) >= 4 else "",
+            "require_approval": bool(d.get("require_approval", old.get("require_approval", True))),
+            "auto_update": bool(d.get("auto_update", old.get("auto_update", True))),
+            "keys": keys(d.get("keys", {})), "remotes": list(remotes.values()), "hide_default": hide(d.get("hide_default", [])),
+            "devices": {i: {**old["devices"][i], "name": str(v.get("name", "Phone"))[:30], "hide": hide(v.get("hide", []))}
+                        for i, v in d.get("devices", {}).items() if i in old["devices"]},
+            "sounds": [{**snd[s["id"]], "name": str(s.get("name", "Sound")).strip()[:40] or "Sound"} for s in d.get("sounds", []) if s.get("id") in snd],
+            "global_pad": [button(b) for b in d.get("global_pad", []) if "action" not in b]}
 
 
 # ---------- input ----------
 _ax = (0.0, None)
 AX_MSG = "Presenter Remote isn’t allowed to control this Mac yet. On your Mac, open Presenter Remote and follow the steps at the top of the settings window."
-INPUT = {"move", "scroll", "click", "mdown", "mup", "type", "key", "pad", "gpad", "media"}
+INPUT = {"move", "scroll", "click", "mdown", "mup", "type", "key", "btn", "gpad", "media"}
 
 
 def ax_trusted(prompt=False):
@@ -549,9 +598,7 @@ def add_sound(cfg, name, data, ext):
 
 
 # ---------- phone side ----------
-def pad_for(cfg, app):
-    p = cfg["apps"].get(app)
-    return (app, p["pad"]) if p is not None and "pad" in p else ("default", cfg["default"]["pad"])
+SW = {}  # per device: switch to the target app before sending keys
 
 
 def lock_of(ws):
@@ -564,65 +611,92 @@ async def target(ws):
     return l["app"] if l else await front()
 
 
-def labels(pad):
-    return [b["label"] for b in pad]
+def labels(buttons):
+    return [b["label"] for b in buttons]
+
+
+def remote_for(remotes, app):
+    return next((r for r in remotes if app and app in r["match"]), None)
+
+
+def public(c):  # what the phone needs to draw a control; keys stay on the computer
+    return {"type": "button", "label": c["label"]} if c["type"] == "button" else c
 
 
 async def layout(cfg, did=None):
     l = LOCKS.get(did)
     fa = await front()
-    pk, pad = pad_for(cfg, l["app"] if l else fa)
-    names = {**SEEN, **{k: p["name"] for k, p in cfg["apps"].items() if p.get("name")}}
-    return {"host": socket.gethostname(), "os": {"Darwin": "macOS"}.get(OS, OS), "tabs": cfg["devices"].get(did, {}).get("tabs", cfg["tabs"]), "app": fa,
-            "lock": l["app"] if l else "", "pad": {"pk": pk, "labels": labels(pad)}, "gpad": labels(cfg["global_pad"]),
-            "sounds": [{"id": s["id"], "name": s["name"]} for s in cfg["sounds"]],
-            "apps": list(dict.fromkeys([*cfg["apps"], *list(SEEN)[-12:]])), "names": names}
+    hide = set(cfg["devices"].get(did, {}).get("hide", cfg["hide_default"]))
+    shown = [r for r in cfg["remotes"] if r["id"] not in hide]
+    auto = remote_for(shown, l["app"] if l else fa)
+    names = {**SEEN, **{m: r["name"] for r in cfg["remotes"] for m in r["match"]}}
+    return {"host": socket.gethostname(), "os": {"Darwin": "macOS"}.get(OS, OS), "app": fa, "lock": l["app"] if l else "",
+            "hid": cfg["host_id"], "addrs": addrs(cfg), "auto": auto["id"] if auto else "",
+            "remotes": [{"id": r["id"], "name": r["name"], "fav": r["fav"], "global": r["global"], "match": r["match"],
+                         "controls": [public(c) for c in r["controls"]]} for r in shown],
+            "gpad": labels(cfg["global_pad"]), "sounds": [{"id": s["id"], "name": s["name"]} for s in cfg["sounds"]],
+            "apps": list(dict.fromkeys([*[m for r in cfg["remotes"] for m in r["match"]], *list(SEEN)[-12:]])), "names": names}
 
 
-async def resolve(action, cfg, app):
-    return cfg["apps"].get(app, {}).get("keys", {}).get(action) or cfg["default"]["keys"].get(action)
+async def resolve(action, cfg, app, remote=None):
+    r = remote if remote and remote["match"] else remote_for(cfg["remotes"], app)
+    return (r and r["keys"].get(action)) or cfg["keys"].get(action)
 
 
-async def deliver(ws, fn, *args):
-    """Run an input action: in the front app, or in the phone's locked app if it asked for that."""
-    l = lock_of(ws) if ws else None
-    if l and l["sw"] and await front() != l["app"]:
-        await asyncio.to_thread(run_in, l["app"], fn, *args)
-    else:
-        await asyncio.to_thread(fn, *args)
+def run_in_any(apps, fn, *args):
+    for n, app in enumerate(apps):
+        try:
+            return run_in(app, fn, *args)
+        except RuntimeError:
+            if n == len(apps) - 1:
+                raise
 
 
-async def run_button(b, cfg, ws):
-    """Run a Pad button. Global buttons pass ws=None and always go straight to the app in front."""
-    if b.get("text"):
-        await deliver(ws, kb.type, b["text"])
+async def deliver(ws, fn, *args, apps=()):
+    """Run an input action. Keys from an app's remote (or a locked phone) go to that app; ws=None means the app in front."""
+    if ws is not None:
+        l = lock_of(ws)
+        apps = apps or ((l["app"],) if l else ())
+        if apps and SW.get(CLIENTS.get(ws), True) and await front() not in apps:
+            await asyncio.to_thread(run_in_any, apps, fn, *args)
+            return
+    await asyncio.to_thread(fn, *args)
+
+
+async def run_button(b, cfg, ws, remote=None):
+    """Run a button. Global buttons pass ws=None and always go to the app in front."""
+    apps = tuple(remote["match"]) if remote else ()
+    if b.get("sound"):
+        await snd(sfx_play, b["sound"], cfg)
+    elif b.get("text"):
+        await deliver(ws, kb.type, b["text"], apps=apps)
     elif b.get("open"):
         await asyncio.to_thread(open_target, b["open"])
     else:
-        combo = b.get("keys") or (await resolve(b.get("action", ""), cfg, await target(ws)) if ws else "")
+        combo = b.get("keys") or (await resolve(b.get("action", ""), cfg, await target(ws), remote) if ws else "")
         if combo:
-            await deliver(ws, press, combo)
+            await deliver(ws, press, combo, apps=apps)
 
 
 async def act(d, ws, cfg):
     global _want
     a = d.get("a")
-    if (a in INPUT or a in cfg["default"]["keys"]) and ax_trusted() is False:
+    if (a in INPUT or a in cfg["keys"]) and ax_trusted() is False:
         raise RuntimeError(AX_MSG)
+    remote = next((r for r in cfg["remotes"] if r["id"] == d.get("r")), None)
     if a == "ping":
         fa, l = await front(), lock_of(ws)
-        pk, pad = pad_for(cfg, l["app"] if l else fa)
         if d.get("m"):
             _want = time.time()
         media, vol = await media_state()
-        r = {"pong": d["t"], "app": fa, "lock": l["app"] if l else "", "media": media, "vol": vol}
-        if d.get("pk") != pk:
-            r["pad"] = {"pk": pk, "labels": labels(pad)}
-        await ws.send_json(r)
+        hide = set(cfg["devices"].get(CLIENTS.get(ws), {}).get("hide", []))
+        auto = remote_for([r for r in cfg["remotes"] if r["id"] not in hide], l["app"] if l else fa)
+        await ws.send_json({"pong": d["t"], "app": fa, "lock": l["app"] if l else "", "auto": auto["id"] if auto else "", "media": media, "vol": vol})
     elif a == "lock":
         did, app = CLIENTS.get(ws), str(d.get("app", "")).strip().lower()[:60]
+        SW[did] = bool(d.get("sw", True))
         if app:
-            LOCKS[did] = {"app": app, "sw": bool(d.get("sw", True))}
+            LOCKS[did] = {"app": app}
         else:
             LOCKS.pop(did, None)
         await ws.send_json({"layout": await layout(cfg, did)})
@@ -648,33 +722,97 @@ async def act(d, ws, cfg):
     elif a == "media" and d.get("k") in MEDIA:
         kb.tap(MEDIA[d["k"]])
         refresh_soon()
-    elif a == "pad":
-        pk = d.get("pk", "default")
-        pad = cfg["default"]["pad"] if pk == "default" else cfg["apps"].get(pk, {}).get("pad", [])
-        await run_button(pad[int(d["i"])], cfg, ws)
+    elif a == "btn":
+        if remote:
+            c = remote["controls"][int(d["i"])]
+            if c["type"] == "button":
+                await run_button(c, cfg, ws, remote)
     elif a == "gpad":
         await run_button(cfg["global_pad"][int(d["i"])], cfg, None)
     elif a == "sound":
         await snd(sfx_play, d.get("id"), cfg)
     elif a == "sstop":
         await snd(sfx_stop)
-    elif a in cfg["default"]["keys"]:
-        combo = await resolve(a, cfg, await target(ws))
+    elif a in cfg["keys"]:
+        combo = await resolve(a, cfg, await target(ws), remote)
         if combo:
-            await deliver(ws, press, combo)
+            await deliver(ws, press, combo, apps=tuple(remote["match"]) if remote else ())
+
+
+PENDING, FAILS = {}, {}  # devices waiting for approval; wrong-PIN counts per address
+
+
+def key_hash(k):
+    return hashlib.sha256(k.encode()).hexdigest()
+
+
+def same(a, b):  # constant-time comparison for any text
+    return secrets.compare_digest(str(a).encode(), str(b).encode())
+
+
+async def pair(ws, req, cfg, did):
+    """Pair a new device using the pairing link: optional PIN, then approval on this computer. True if it may continue."""
+    ip, q = req.remote or "?", req.query
+    if cfg.get("pin"):
+        n, ts = FAILS.get(ip, (0, 0))
+        if n >= 5 and time.time() - ts < 300:
+            await ws.send_json({"pair": "blocked"})
+            await ws.close(code=4403)
+            return False
+        if not same(q.get("pin", ""), cfg["pin"]):
+            if q.get("pin"):
+                FAILS[ip] = (n + 1, time.time())
+            await ws.send_json({"pair": "badpin" if q.get("pin") else "pin"})
+            await ws.close(code=4402)
+            return False
+        FAILS.pop(ip, None)
+    dev = cfg["devices"].get(did)
+    legacy = bool(dev) and not dev.get("key_hash")  # paired before devices had their own keys
+    if cfg.get("require_approval", True) and not legacy:
+        name = (q.get("n") or "Phone")[:30]
+        fut = asyncio.get_running_loop().create_future()
+        PENDING[did] = {"name": name, "ip": ip, "fut": fut}
+        await ws.send_json({"pair": "wait"})
+        notify("New device", f"{name} wants to connect. Open Settings to approve it.")
+        ok = False
+        try:
+            for _ in range(120):
+                if ws.closed:
+                    break
+                try:
+                    ok = await asyncio.wait_for(asyncio.shield(fut), 1)
+                    break
+                except asyncio.TimeoutError:
+                    continue
+        finally:
+            PENDING.pop(did, None)
+        if ws.closed:
+            return False
+        if not ok:
+            await ws.send_json({"pair": "denied"})
+            await ws.close(code=4403)
+            return False
+    key, cfg = secrets.token_urlsafe(24), load()
+    cfg["devices"].setdefault(did, {"name": (q.get("n") or "Phone")[:30], "hide": list(cfg["hide_default"])})["key_hash"] = key_hash(key)
+    save(cfg)
+    await ws.send_json({"paired": {"key": key, "hid": cfg["host_id"]}})
+    return True
 
 
 async def ws_handler(req):
     ws = web.WebSocketResponse(heartbeat=20)
     await ws.prepare(req)
-    if not secrets.compare_digest(req.query.get("t", ""), load()["token"]):
+    q, cfg = req.query, load()
+    did = "".join(c for c in q.get("id", "") if c.isalnum() or c in "-_")[:40] or "unknown"
+    dev, k = cfg["devices"].get(did), q.get("k", "")
+    if k and dev and dev.get("key_hash") and same(key_hash(k), dev["key_hash"]):
+        pass  # a device that was paired earlier
+    elif q.get("t") and same(q["t"], cfg["token"]):
+        if not await pair(ws, req, cfg, did):
+            return ws
+    else:
         await ws.close(code=4401)
         return ws
-    did = "".join(c for c in req.query.get("id", "") if c.isalnum() or c in "-_")[:40] or "unknown"
-    cfg = load()
-    if did not in cfg["devices"]:
-        cfg["devices"][did] = {"name": (req.query.get("n") or "Phone")[:30], "tabs": list(cfg["tabs"])}
-        save(cfg)
     CLIENTS[ws] = did
     try:
         await ws.send_json({"layout": await layout(load(), did)})
@@ -694,6 +832,12 @@ async def ws_handler(req):
         LASTERR.pop(ws, None)
         CLIENTS.pop(ws, None)
     return ws
+
+
+async def hello(req):  # lets a phone recognize this computer on the network
+    cfg = load()
+    return web.json_response({"app": "presenter-remote", "hid": cfg["host_id"], "name": socket.gethostname(), "os": {"Darwin": "macOS"}.get(OS, OS)},
+                             headers={"Access-Control-Allow-Origin": "*"})
 
 
 async def phone_page(req):
@@ -716,6 +860,34 @@ def link(cfg):
     return f"http://{lan_ip()}:{cfg['port']}/?t={cfg['token']}"
 
 
+MDNS = {}
+
+
+def link_local(cfg):
+    return f"http://{MDNS['name']}:{cfg['port']}/?t={cfg['token']}" if MDNS.get("name") else ""
+
+
+def addrs(cfg):
+    out = [f"http://{lan_ip()}:{cfg['port']}"]
+    if MDNS.get("name"):
+        out.append(f"http://{MDNS['name']}:{cfg['port']}")
+    return out
+
+
+def mdns_start(cfg):
+    """Announce a stable name like presenter-1a2b3c.local on the network, so the link keeps working when the IP address changes."""
+    try:
+        from zeroconf import IPVersion, ServiceInfo, Zeroconf
+        name = f"presenter-{cfg['host_id']}"
+        info = ServiceInfo("_http._tcp.local.", f"Presenter Remote {cfg['host_id']}._http._tcp.local.", addresses=[socket.inet_aton(lan_ip())],
+                           port=cfg["port"], properties={"hid": cfg["host_id"]}, server=f"{name}.local.")
+        zc = Zeroconf(ip_version=IPVersion.V4Only)
+        zc.register_service(info)
+        MDNS.update(zc=zc, name=f"{name}.local")
+    except Exception as e:
+        print("Stable network name unavailable:", e)
+
+
 def local(h):
     async def w(req):
         if req.remote not in ("127.0.0.1", "::1") or req.host.rsplit(":", 1)[0] not in ("localhost", "127.0.0.1", "[::1]"):
@@ -734,8 +906,10 @@ async def a_page(req):
 @local
 async def a_data(req):
     cfg = load()
-    return web.json_response({"cfg": {k: v for k, v in cfg.items() if k not in ("token", "port")}, "seen": [{"k": k, "n": n} for k, n in list(SEEN.items())[-20:]],
-                              "app": await front(), "phones": len(CLIENTS), "online": list(CLIENTS.values()), "access": ax_trusted(), "url": link(cfg)})
+    return web.json_response({"cfg": {**{k: v for k, v in cfg.items() if k not in ("token", "port", "devices")},
+                                          "devices": {i: {k: v for k, v in dv.items() if k != "key_hash"} for i, dv in cfg["devices"].items()}}, "seen": [{"k": k, "n": n} for k, n in list(SEEN.items())[-20:]],
+                              "app": await front(), "phones": len(CLIENTS), "online": list(CLIENTS.values()), "access": ax_trusted(), "url": link(cfg),
+                              "url_local": link_local(cfg), "pending": [{"id": i, "name": p["name"], "ip": p["ip"]} for i, p in PENDING.items()]})
 
 
 @local
@@ -751,7 +925,11 @@ async def a_qr(req):
 
 async def push_all(cfg):
     for ws, did in list(CLIENTS.items()):
-        await ws.send_json({"layout": await layout(cfg, did)})
+        if not ws.closed:
+            try:
+                await ws.send_json({"layout": await layout(cfg, did)})
+            except Exception:
+                pass
 
 
 @local
@@ -765,7 +943,19 @@ async def a_config(req):
         if s["id"] not in {x["id"] for x in new["sounds"]}:
             (SOUNDS / s["file"]).unlink(missing_ok=True)
     save(new)
+    for ws, did in list(CLIENTS.items()):  # a removed device is signed out
+        if did not in new["devices"]:
+            await ws.close(code=4401)
     await push_all(new)
+    return web.json_response({"ok": True})
+
+
+@local
+async def a_decide(req):
+    d = await req.json()
+    p = PENDING.get(str(d.get("id")))
+    if p and not p["fut"].done():
+        p["fut"].set_result(bool(d.get("ok")))
     return web.json_response({"ok": True})
 
 
@@ -834,10 +1024,8 @@ async def a_perm_open(req):
 async def a_newtoken(req):
     cfg = load()
     cfg["token"] = secrets.token_urlsafe(12)
-    save(cfg)
-    for ws in list(CLIENTS):
-        await ws.close(code=4401)
-    return web.json_response({"url": link(cfg)})
+    save(cfg)  # devices that are already paired keep working; only the old link and QR code stop working
+    return web.json_response({"url": link(cfg), "url_local": link_local(cfg)})
 
 
 def build():
@@ -846,7 +1034,7 @@ def build():
     app.cleanup_ctx.append(upd_loop)
     app.add_routes([web.get("/ws", ws_handler), web.get("/", phone_page), web.get("/admin", a_page), web.get("/admin/data", a_data),
                     web.get("/admin/qr.svg", a_qr), web.post("/admin/config", a_config), web.post("/admin/sound/upload", a_upload), web.post("/admin/sound/link", a_link),
-                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken), web.post("/admin/permissions/open", a_perm_open),
+                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken), web.post("/admin/pair/decide", a_decide), web.get("/hello", hello), web.post("/admin/permissions/open", a_perm_open),
                     web.get("/admin/update", a_upd), web.post("/admin/update/check", a_upd_check), web.post("/admin/update/install", a_upd_install)])
     return app
 
@@ -1019,6 +1207,7 @@ if __name__ == "__main__":
             except Exception as e:
                 print("Update not installed:", e)
         app = build()
+        threading.Thread(target=mdns_start, args=(cfg,), daemon=True).start()
         if OS == "Darwin":  # ask for Accessibility access at the first start
             threading.Timer(3, lambda: ax_trusted() is False and ax_trusted(True)).start()
         if "--no-window" not in argv:

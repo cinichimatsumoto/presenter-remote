@@ -1,5 +1,6 @@
 aiohttp
 certifi
+zeroconf
 pynput
 qrcode
 pywebview; sys_platform != "win32"

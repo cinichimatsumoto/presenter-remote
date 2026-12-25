@@ -4,7 +4,7 @@ sys.path.insert(0, os.getcwd())
 from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 from version import VERSION
 
-hidden = ["certifi"] + collect_submodules("pynput") + collect_submodules("pystray")
+hidden = ["certifi"] + collect_submodules("pynput") + collect_submodules("pystray") + collect_submodules("zeroconf")
 if sys.platform != "win32":  # Windows shows the settings in an Edge/Chrome app window, so it needs no webview or .NET
     hidden += collect_submodules("webview")
 if sys.platform == "win32":

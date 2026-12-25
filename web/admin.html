@@ -32,13 +32,17 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 .row{display:flex;gap:8px;margin-top:10px;align-items:center}
 .sub{margin:2px 0 10px}
 [data-cap]{cursor:pointer;caret-color:transparent}[data-cap]:focus{border-color:#6DB3FF;background:#14171D}
+.mn{max-width:1120px}.two{display:flex;gap:18px;align-items:flex-start}.rl{width:230px;flex:none;display:flex;flex-direction:column;gap:6px}.re{flex:1;min-width:0}
+.ri{display:flex;flex-direction:column;align-items:flex-start;gap:0;border:0;border-radius:12px;background:#1A1D24;color:#F2F4F7;font:600 14px inherit;padding:10px 12px;cursor:pointer;text-align:left}.ri.on{background:#1B2A44;color:#8CC2FF}.ri .m{font-weight:400;font-size:12px}
+.ctl{display:grid;grid-template-columns:1.1fr 100px 1.3fr 30px 30px 62px;gap:6px;margin-bottom:8px;align-items:center}.ctl .wide{grid-column:1/4;font-weight:600}
+.ck{display:flex;align-items:center;gap:8px}.ck input{width:18px;height:18px;accent-color:#6DB3FF}
 </style>
 </head>
 <body>
 <div class="w">
 <nav class="sb" aria-label="Sections">
 <div class="b" style="font-size:16px;padding:0 14px 16px">Presenter Remote</div>
-<button data-s="0">Profiles</button><button data-s="1">Devices</button><button data-s="2">Soundboard</button><button data-s="3">Pairing</button><button data-s="4">Updates</button>
+<button data-s="0">Remotes</button><button data-s="1">Devices</button><button data-s="2">Soundboard</button><button data-s="3">Pairing</button><button data-s="4">Updates</button>
 <div class="m" id="stx" style="margin-top:auto;padding:0 14px"></div>
 </nav>
 <main class="mn">
@@ -49,40 +53,44 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 </div>
 <script>
 const $=s=>document.querySelector(s),H=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},TT=['present','pad','media','mouse','sounds'],TL={present:'Present',pad:'Pad',media:'Media',mouse:'Mouse',sounds:'Sounds'};
-let C,info={phones:0,seen:[],online:[]},sec=0,pf='default',dirty=false;
+const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},BUILT=['present','general','media','mouse','sounds'],TYPES={button:'Button',slides:'Slide buttons',media:'Media controls',touchpad:'Touchpad',keybar:'Key bar and keyboard',sounds:'Sound grid',label:'Label',divider:'Divider'};
+let C,info={phones:0,seen:[],online:[]},sec=0,sel='general',dirty=false;
 async function api(p,o){const r=await fetch(p,o);if(!r.ok){let m=await r.text();try{m=JSON.parse(m).error||m}catch{}throw new Error(m)}return r.json()}
 const J={'Content-Type':'application/json','X-Admin':'1'},msg=s=>{const e=$('#smsg');if(e)e.textContent=s};
 const mark=()=>{dirty=true;$('#save').disabled=false;$('#save').textContent='Save changes'};
-const prof=()=>pf==='default'?C.default:C.apps[pf];
-const pname=k=>k==='default'?'Default profile':(C.apps[k]&&C.apps[k].name)||k;
-const listOf=el=>{const w=el.closest('[data-list]');return w&&w.dataset.list==='g'?C.global_pad:prof().pad};
-const PT=['keys','action','text','open'],PL={keys:'Shortcut',action:'Action',text:'Text',open:'Open'};
-function padRow(b,i,own,types){const t=PT.find(x=>x in b)||'keys',v=b[t]||'',dis=own?'':' disabled';
-const val=t==='keys'?`<input data-cap readonly data-pv="${i}" value="${H(v)}" placeholder="Click, then press keys" aria-label="Shortcut"${dis}>`
-:t==='action'?`<select data-pa="${i}" aria-label="Action"${dis}>${Object.keys(C.default.keys).map(x=>`<option value="${H(x)}"${x===v?' selected':''}>${H(NAMES[x]||x)}</option>`).join('')}</select>`
-:`<input data-pv="${i}" value="${H(v)}" placeholder="${t==='text'?'Text to type':'Link, file or app path'}" aria-label="${PL[t]}"${dis}>`;
-return `<div class="pr"><input data-pl="${i}" value="${H(b.label)}" placeholder="Button label" aria-label="Button label"${dis}><select data-pt="${i}" aria-label="Button type"${dis}>${types.map(x=>`<option value="${x}"${x===t?' selected':''}>${PL[x]}</option>`).join('')}</select>${val}${own?`<button class="lnk" data-pd="${i}">Remove</button>`:'<span></span>'}</div>`}
-function secProfiles(){const p=prof(),d=pf==='default';
-const pills=['default',...Object.keys(C.apps)].map(n=>`<button class="pill${n===pf?' on':''}" data-pf="${H(n)}">${H(pname(n))}</button>`).join('');
-const seen=info.seen.filter(s=>!C.apps[s.k]).map(s=>`<button class="pill ghost" data-add="${H(s.k)}" data-n="${H(s.n)}">+ ${H(s.n)}</button>`).join('');
-const krows=Object.keys(C.default.keys).map(a=>`<tr><th scope="row">${H(NAMES[a]||a)}</th><td><input data-cap readonly data-key="${H(a)}" aria-label="${H(NAMES[a]||a)}" value="${H((p.keys||{})[a]||'')}" placeholder="${d?'Click, then press keys':H(C.default.keys[a])}"></td>${d?`<td style="width:80px"><button class="lnk" data-delkey="${H(a)}">Remove</button></td>`:''}</tr>`).join('');
-const own=d||('pad' in p),pad=own?p.pad:C.default.pad,ALL=['keys','action','text','open'],GL=['keys','text','open'];
-return `<div class="pills">${pills}</div>
-${seen?`<div class="m" style="margin:-6px 0 8px">Detected apps</div><div class="pills">${seen}</div>`:''}
-<div class="row" style="margin:0 0 18px"><input id="newapp" placeholder="App name (for example, obs64)" aria-label="App name" style="max-width:340px"><button class="btn alt" id="addapp">Add profile</button></div>
-${d?'':`<div class="row" style="margin:0 0 18px"><input data-an value="${H(p.name||'')}" placeholder="Display name shown on phones" aria-label="Display name" style="max-width:340px"><button class="btn alt" id="delapp" style="margin-left:auto">Remove profile</button></div>`}
-<div class="card"><div class="b">Shortcuts</div><div class="m sub">${d?'Keys sent for each action. The Present tab uses Next and Previous. Click a field and press the shortcut; Backspace clears it. System shortcuts such as Alt+Tab can’t be captured.':'Override shortcuts for this app. Empty fields use the default shortcut shown in gray.'}</div><table>${krows}</table>
-${d?'<div class="row"><input id="newact" placeholder="New action name (for example, mute)" aria-label="New action name" style="max-width:300px"><button class="btn alt" id="addact">Add action</button></div>':''}</div>
-<div class="card"><div class="b">Pad buttons</div><div class="m sub">${d?'Shown on the Pad tab for any app without its own buttons.':'Shown on the Pad tab while '+H(pname(pf))+' is the active app.'}</div>
-${d?'':`<label class="row" style="margin:0 0 12px"><input type="checkbox" id="inh" style="width:18px;height:18px;accent-color:#6DB3FF"${own?'':' checked'}> Use the default profile’s buttons</label>`}
-<div data-list="p">${pad.map((b,i)=>padRow(b,i,own,ALL)).join('')}</div>${own?'<button class="btn alt" data-addpad="p">Add button</button>':''}</div>
-<div class="card"><div class="b">Global buttons</div><div class="m sub">Always shown below the profile buttons, whichever app is active. They send straight to the app in front.</div>
-<div data-list="g">${C.global_pad.map((b,i)=>padRow(b,i,true,GL)).join('')||'<div class="m" style="margin-bottom:8px">No global buttons yet.</div>'}</div><button class="btn alt" data-addpad="g">Add global button</button></div>`}
+const rem=()=>C.remotes.find(r=>r.id===sel);
+const listOf=el=>el.closest('[data-list]').dataset.list==='g'?C.global_pad:rem().controls;
+const keysOf=()=>sel==='general'?C.keys:rem().keys;
+const PT=['keys','action','text','open','sound'],PL={keys:'Shortcut',action:'Action',text:'Text',open:'Open',sound:'Sound'};
+const opts=(list,v)=>list.map(([k,n])=>`<option value="${H(k)}"${k===v?' selected':''}>${H(n)}</option>`).join('');
+function ctlRow(c,i,types){const tail=`<button class="lnk" data-up="${i}" aria-label="Move up">↑</button><button class="lnk" data-down="${i}" aria-label="Move down">↓</button><button class="lnk" data-pd="${i}">Remove</button>`;
+if(c.type==='label')return `<div class="ctl"><input data-tx="${i}" value="${H(c.text||'')}" placeholder="Label text" aria-label="Label text" style="grid-column:1/4">${tail}</div>`;
+if(c.type&&c.type!=='button')return `<div class="ctl"><div class="wide">${TYPES[c.type]}</div>${tail}</div>`;
+const t=PT.find(x=>x in c)||'keys',v=c[t]||'';
+const val=t==='keys'?`<input data-cap readonly data-pv="${i}" value="${H(v)}" placeholder="Click, then press keys" aria-label="Shortcut">`
+:t==='action'?`<select data-pa="${i}" aria-label="Action">${opts(Object.keys(C.keys).map(k=>[k,NAMES[k]||k]),v)}</select>`
+:t==='sound'?`<select data-ps="${i}" aria-label="Sound">${opts((C.sounds||[]).map(s=>[s.id,s.name]),v)}</select>`
+:`<input data-pv="${i}" value="${H(v)}" placeholder="${t==='text'?'Text to type':'Link, file or app path'}" aria-label="${PL[t]}">`;
+return `<div class="ctl"><input data-pl="${i}" value="${H(c.label)}" placeholder="Button label" aria-label="Button label"><select data-pt="${i}" aria-label="Button type">${opts(types.map(x=>[x,PL[x]]),t)}</select>${val}${tail}</div>`}
+function editor(){if(sel==='__global')return `<div class="card"><div class="b">Global buttons</div><div class="m sub">A strip shown under any remote that has “Show global buttons” on. These always go to the app in front.</div><div data-list="g">${C.global_pad.map((b,i)=>ctlRow(b,i,['keys','text','open','sound'])).join('')||'<div class="m" style="margin-bottom:8px">No global buttons yet.</div>'}</div><button class="btn alt" id="addg">Add global button</button></div>`;
+const r=rem(),gen=r.id==='general',k=keysOf();
+const krows=Object.keys(C.keys).map(a=>`<tr><th scope="row">${H(NAMES[a]||a)}</th><td><input data-cap readonly data-key="${H(a)}" aria-label="${H(NAMES[a]||a)}" value="${H(k[a]||'')}" placeholder="${gen?'Click, then press keys':H(C.keys[a])}"></td>${gen?`<td style="width:80px"><button class="lnk" data-delkey="${H(a)}">Remove</button></td>`:''}</tr>`).join('');
+return `<div class="card"><div class="row" style="margin:0 0 10px"><input data-rn value="${H(r.name)}" aria-label="Remote name"><button class="btn alt" id="rup" aria-label="Move remote up">↑</button><button class="btn alt" id="rdown" aria-label="Move remote down">↓</button>${BUILT.includes(r.id)?'':'<button class="btn alt" id="delr">Delete</button>'}</div>
+<div class="m sub">Apps that activate this remote (names separated by commas). Leave empty for a remote you open yourself.</div><input data-rm value="${H(r.match.join(', '))}" placeholder="For example: obs64, obs" aria-label="Apps">
+<div class="row" style="gap:24px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-rf${r.fav?' checked':''}> Favorite (in the phone’s bottom bar, up to 4)</label><label class="ck"><input type="checkbox" data-rg${r.global?' checked':''}> Show global buttons</label></div></div>
+<div class="card"><div class="b">Controls</div><div class="m sub">Shown on the phone in this order.</div><div data-list="r">${r.controls.map((c,i)=>ctlRow(c,i,PT)).join('')||'<div class="m" style="margin-bottom:8px">This remote is empty.</div>'}</div>
+<div class="row"><select id="addt" aria-label="Control to add" style="max-width:240px">${opts(Object.entries(TYPES),'button')}</select><button class="btn alt" id="addc">Add control</button></div></div>
+${gen||r.match.length?`<div class="card"><div class="b">${gen?'Default shortcuts':'Shortcuts for this app'}</div><div class="m sub">${gen?'Used by the slide buttons and by “Action” buttons, unless an app remote overrides them.':'Empty fields use the default shortcut shown in gray.'}</div><table>${krows}</table>${gen?'<div class="row"><input id="newact" placeholder="New action name (for example, mute)" aria-label="New action name" style="max-width:300px"><button class="btn alt" id="addact">Add action</button></div>':''}</div>`:''}`}
+function secRemotes(){const items=C.remotes.map(r=>`<button class="ri${r.id===sel?' on':''}" data-sel="${H(r.id)}">${H(r.name)}${r.match.length?`<span class="m">${H(r.match.join(', '))}</span>`:''}</button>`).join('');
+const seen=info.seen.filter(s=>!C.remotes.some(r=>r.match.includes(s.k))).map(s=>`<button class="pill ghost" data-add="${H(s.k)}" data-n="${H(s.n)}">+ ${H(s.n)}</button>`).join('');
+return `<div class="two"><div class="rl">${items}<button class="ri${sel==='__global'?' on':''}" data-sel="__global">Global buttons</button>
+<div class="row"><input id="newr" placeholder="New remote" aria-label="New remote name"><button class="btn alt" id="addr">Add</button></div>
+${seen?`<div class="m">Add a remote for an app you’ve used</div><div class="pills">${seen}</div>`:''}</div><div class="re">${editor()}</div></div>`}
 function secDevices(){const ds=Object.entries(C.devices||{}),on=info.online||[];
-const row=(at,sel)=>TT.map(k=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" style="width:18px;height:18px;accent-color:#6DB3FF" ${at(k)}${sel.includes(k)?' checked':''}>${TL[k]}</label>`).join('');
-return (ds.length?ds.map(([id,v])=>`<div class="card"><div class="row" style="margin:0 0 12px"><input data-dn="${H(id)}" value="${H(v.name)}" aria-label="Device name" style="max-width:260px">${on.includes(id)?'<span class="chip">Connected</span>':'<span class="m">Offline</span>'}<button class="lnk" data-dr="${H(id)}" style="margin-left:auto">Remove</button></div><div style="display:flex;gap:20px;flex-wrap:wrap">${row(k=>`data-dt="${H(id)}:${k}"`,v.tabs)}</div></div>`).join(''):'<div class="card m">No devices have connected yet. Pair a phone to get started.</div>')
-+`<div class="card"><div class="b">Default tabs for new devices</div><div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:10px">${row(k=>`data-tab="${k}"`,C.tabs)}</div></div>`}
+const row=(at,hide)=>C.remotes.map(r=>`<label class="ck"><input type="checkbox" ${at(r.id)}${hide.includes(r.id)?'':' checked'}>${H(r.name)}</label>`).join('');
+const box='<div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:10px">';
+return (ds.length?ds.map(([id,v])=>`<div class="card"><div class="row" style="margin:0"><input data-dn="${H(id)}" value="${H(v.name)}" aria-label="Device name" style="max-width:260px">${on.includes(id)?'<span class="chip">Connected</span>':'<span class="m">Offline</span>'}<button class="lnk" data-dr="${H(id)}" style="margin-left:auto">Remove</button></div>${box}${row(r=>`data-dt="${H(id)}|${H(r)}"`,v.hide||[])}</div></div>`).join(''):'<div class="card m">No devices have connected yet. Pair a phone to get started.</div>')
++`<div class="card"><div class="b">Remotes shown on new devices</div>${box}${row(r=>`data-tab="${H(r)}"`,C.hide_default||[])}</div></div>`}
 function secSounds(){const S=C.sounds||[];
 return `<div class="card"><div class="b">Library</div><div class="m sub">Rename sounds here. Phones list them in this order.</div>
 ${S.length?S.map((s,i)=>`<div class="pr" style="grid-template-columns:1fr auto auto"><input data-sn="${i}" value="${H(s.name)}" aria-label="Sound name"><button class="btn alt" data-sp="${i}">Play</button><button class="lnk" data-sd="${i}">Remove</button></div>`).join(''):'<div class="m">No sounds yet.</div>'}
@@ -102,31 +110,52 @@ return `<div class="card"><div class="b">Presenter Remote ${H(u.version||'')}</d
 <label class="row" style="margin-top:14px;justify-content:flex-start;gap:10px"><input type="checkbox" id="uau" style="width:18px;height:18px;accent-color:#6DB3FF"${C.auto_update!==false?' checked':''}> Download updates automatically</label>
 <div class="m" style="margin-top:8px">Settings, sounds and pairing are kept during updates.</div></div>
 ${i.notes?`<div class="card"><div class="b">What’s new in ${H(i.latest)}</div><pre style="white-space:pre-wrap;font:inherit;color:#C3CAD6;margin:8px 0 0">${H(i.notes.slice(0,1200))}</pre></div>`:''}`}
-function secPairing(){return `<div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="background:#fff;color:#0F1115;border-radius:12px;padding:10px;width:180px;height:180px;font-size:12px"><img src="/admin/qr.svg" alt="QR code containing the pairing link" width="160" height="160" onerror="this.replaceWith('The QR code is unavailable. Use the link instead.')"></div><div style="flex:1;min-width:260px"><div class="b">Pairing link</div><div class="m" style="margin-top:2px">Scan the QR code with the phone’s camera, or open this link in its browser.</div><input readonly id="lk" value="${H(info.url||'')}" aria-label="Pairing link" style="margin:10px 0"><div class="row" style="margin:0"><button class="btn" id="cp">Copy link</button><button class="btn alt" id="nt">Generate new link</button></div><div class="m" style="margin-top:10px">Anyone with this link can control this computer, so keep it private. Generating a new link signs out every paired device.</div></div></div>`}
-const TI=['Profiles','Devices','Soundboard','Pairing','Updates'],SU=['Set shortcuts and Pad buttons for each app. Phones switch to the matching profile automatically.','Manage paired phones and choose which tabs each one shows.','Add sounds that any paired phone can play through this computer.','Connect a phone or tablet on the same Wi-Fi network.','Keep Presenter Remote current. Your settings and sounds are preserved.'];
+function secPairing(){
+return `<div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="background:#fff;color:#0F1115;border-radius:12px;padding:10px;width:180px;height:180px;font-size:12px"><img src="/admin/qr.svg" alt="QR code containing the pairing link" width="160" height="160" onerror="this.replaceWith('The QR code is unavailable. Use the link instead.')"></div><div style="flex:1;min-width:260px"><div class="b">Pairing link</div><div class="m" style="margin-top:2px">Scan the QR code with the phone’s camera, or open this link in its browser. A new device needs your approval here before it can connect.</div><input readonly id="lk" value="${H(info.url||'')}" aria-label="Pairing link" style="margin:10px 0"><div class="row" style="margin:0"><button class="btn" id="cp">Copy link</button><button class="btn alt" id="nt">Generate new link</button></div><div class="m" style="margin-top:10px">Generating a new link stops the old QR code and link from working. Devices that are already paired stay connected; remove one under Devices to sign it out.</div></div></div>
+${info.url_local?`<div class="card"><div class="b">Stable link</div><div class="m sub">This name keeps working if your computer’s IP address changes, so it suits bookmarks. iPhone, iPad and most computers can open it; some Android phones can’t.</div><input readonly value="${H(info.url_local)}" aria-label="Stable pairing link"><div class="row"><button class="btn alt" id="cp2">Copy stable link</button></div></div>`:''}
+<div class="card"><div class="b">Security</div>
+<label class="row" style="margin:10px 0 0;justify-content:flex-start;gap:10px"><input type="checkbox" id="req" style="width:18px;height:18px;accent-color:#6DB3FF"${C.require_approval!==false?' checked':''}> Ask me to approve new devices</label>
+<div class="m" style="margin:4px 0 14px 28px">Recommended. A new device waits until you choose Approve in this window.</div>
+<div class="b" style="font-size:13px">Pairing PIN (optional)</div><div class="m sub">If set, a new device must also enter this PIN. Use 4 to 8 digits.</div>
+<input data-pin value="${H(C.pin||'')}" inputmode="numeric" maxlength="8" placeholder="No PIN" aria-label="Pairing PIN" style="max-width:200px"></div>`}
+$('#axb').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+if(t.id==='axo'){try{await api('/admin/permissions/open',{method:'POST',headers:J})}catch(er){}}
+else if(t.dataset.pid!==undefined){try{await api('/admin/pair/decide',{method:'POST',headers:J,body:JSON.stringify({id:t.dataset.pid,ok:t.dataset.ok==='1'})})}catch(er){}}
+try{const d=await api('/admin/data');info.access=d.access;info.pending=d.pending;info.online=d.online;info.phones=d.phones}catch(er){}
+stat();if(sec===1)draw()});
+const TI=['Remotes','Devices','Soundboard','Pairing','Updates'],SU=['Each remote is a screen on the phone. App remotes open automatically when their app is in front.','Rename devices and choose which remotes each one shows. Removing a device signs it out.','Add sounds that any paired phone can play through this computer.','Connect a phone or tablet on the same Wi-Fi network.','Keep Presenter Remote current. Your settings and sounds are preserved.'];
 function axBanner(){return info.access===false?`<div class="card" style="border:1px solid #6B4E16;background:#2A2110"><div class="b">Allow Presenter Remote to control this Mac</div><div class="m sub">Until you do, phones can’t press keys or move the mouse.</div><ol class="m" style="margin:0 0 12px;padding-left:18px"><li>Click Open System Settings.</li><li>Turn on Presenter Remote under Accessibility. If it is already on, or you just installed an update, select it, click − to remove it, then add it again with +.</li><li>Click Check again. If keys still don’t arrive, quit and reopen Presenter Remote.</li></ol><div class="row" style="margin:0"><button class="btn" id="axo">Open System Settings</button><button class="btn alt" id="axc">Check again</button></div></div>`:''}
-function stat(){$('#axb').innerHTML=axBanner();const n=info.phones||0;$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${n} device${n===1?'':'s'} connected<br>Front app: ${info.app?H(info.app):'unknown'}`}
-function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secProfiles,secDevices,secSounds,secPairing,secUpdates][sec]();stat()}
-function addApp(n,disp){n=n.trim().toLowerCase().replace(/\.exe$/,'');if(!n||C.apps[n])return;C.apps[n]={keys:{}};if(disp&&disp!==n)C.apps[n].name=disp;pf=n;mark();draw()}
-async function load(){info=await api('/admin/data');C=info.cfg;C.global_pad=C.global_pad||[];if(pf!=='default'&&!C.apps[pf])pf='default';draw()}
+function pendBanner(){return (info.pending||[]).map(p=>`<div class="card" style="border:1px solid #1F4F9A;background:#10233F"><div class="b">${H(p.name)} wants to connect</div><div class="m sub">Approve only if you started this on your own phone or tablet. Network address: ${H(p.ip)}.</div><div class="row" style="margin:0"><button class="btn" data-pid="${H(p.id)}" data-ok="1">Approve</button><button class="btn alt" data-pid="${H(p.id)}" data-ok="0">Deny</button></div></div>`).join('')}
+function stat(){$('#axb').innerHTML=pendBanner()+axBanner();const n=info.phones||0;$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${n} device${n===1?'':'s'} connected<br>Front app: ${info.app?H(info.app):'unknown'}`}
+function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secRemotes,secDevices,secSounds,secPairing,secUpdates][sec]();stat()}
+function addRemote(name,match){const id='r'+Date.now().toString(36);C.remotes.push({id,name,match,keys:{},fav:false,global:true,controls:[]});sel=id;mark();draw()}
+const move=(l,i,d)=>{const j=i+d;if(j>=0&&j<l.length){[l[i],l[j]]=[l[j],l[i]];mark()}};
+async function load(){info=await api('/admin/data');C=info.cfg;C.global_pad=C.global_pad||[];if(sel!=='__global'&&!rem())sel='general';draw()}
 const c=$('#c');
-c.addEventListener('input',e=>{const t=e.target,d=t.dataset,p=C&&prof();
-if(d.key!==undefined){const v=t.value.trim();p.keys=p.keys||{};if(v||pf==='default')p.keys[d.key]=v;else delete p.keys[d.key]}
+c.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+if(d.key!==undefined){const v=t.value.trim(),k=keysOf();if(v||sel==='general')k[d.key]=v;else delete k[d.key]}
 else if(d.pl!==undefined)listOf(t)[d.pl].label=t.value;
 else if(d.pv!==undefined){const b=listOf(t)[d.pv];b[PT.find(x=>x in b)||'keys']=t.value}
-else if(d.an!==undefined){if(t.value.trim())p.name=t.value.trim();else delete p.name}
+else if(d.tx!==undefined)listOf(t)[d.tx].text=t.value;
+else if(d.rn!==undefined)rem().name=t.value;
+else if(d.rm!==undefined)rem().match=t.value.split(',').map(x=>x.trim().toLowerCase().replace(/\.exe$/,'')).filter(Boolean);
 else if(d.sn!==undefined)C.sounds[d.sn].name=t.value;
 else if(d.dn!==undefined)C.devices[d.dn].name=t.value;
+else if(d.pin!==undefined){C.pin=t.value.replace(/\D/g,'').slice(0,8);t.value=C.pin}
 else return;mark()});
 c.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-if(d.pf!==undefined)pf=d.pf;
-else if(d.add!==undefined){addApp(d.add,d.n);return}
-else if(t.id==='addapp'){addApp($('#newapp').value);return}
-else if(t.id==='delapp'){delete C.apps[pf];pf='default';mark()}
-else if(d.delkey!==undefined){delete C.default.keys[d.delkey];mark()}
-else if(t.id==='addact'){const n=$('#newact').value.trim().toLowerCase().replace(/\s+/g,'_');if(!n||C.default.keys[n]!==undefined)return;C.default.keys[n]='';mark()}
+if(d.sel!==undefined)sel=d.sel;
+else if(d.add!==undefined){addRemote(d.n||d.add,[d.add]);return}
+else if(t.id==='addr'){const n=$('#newr').value.trim();if(n)addRemote(n,[]);return}
+else if(t.id==='delr'){if(!confirm('Delete this remote?'))return;C.remotes=C.remotes.filter(r=>r.id!==sel);sel='general';mark()}
+else if(t.id==='rup'||t.id==='rdown')move(C.remotes,C.remotes.indexOf(rem()),t.id==='rup'?-1:1);
+else if(d.delkey!==undefined){delete C.keys[d.delkey];mark()}
+else if(t.id==='addact'){const n=$('#newact').value.trim().toLowerCase().replace(/\s+/g,'_');if(!n||C.keys[n]!==undefined)return;C.keys[n]='';mark()}
 else if(d.pd!==undefined){listOf(t).splice(+d.pd,1);mark()}
-else if(d.addpad!==undefined){(d.addpad==='g'?C.global_pad:prof().pad).push({label:'New button',keys:''});mark()}
+else if(d.up!==undefined)move(listOf(t),+d.up,-1);
+else if(d.down!==undefined)move(listOf(t),+d.down,1);
+else if(t.id==='addg'){C.global_pad.push({label:'New button',keys:''});mark()}
+else if(t.id==='addc'){const k=$('#addt').value;rem().controls.push(k==='button'?{type:k,label:'New button',keys:''}:k==='label'?{type:k,text:''}:{type:k});mark()}
 else if(d.dr!==undefined){delete C.devices[d.dr];mark()}
 else if(d.sp!==undefined){try{await api('/admin/sound/play',{method:'POST',headers:J,body:JSON.stringify({id:C.sounds[d.sp].id})})}catch(er){msg(er.message)}return}
 else if(d.sx!==undefined){try{await api('/admin/sound/play',{method:'POST',headers:J,body:JSON.stringify({stop:true})})}catch(er){msg(er.message)}return}
@@ -134,23 +163,25 @@ else if(d.sd!==undefined){C.sounds.splice(+d.sd,1);mark()}
 else if(t.id==='sla'){try{const s=await api('/admin/sound/link',{method:'POST',headers:J,body:JSON.stringify({url:$('#slu').value,name:$('#sln').value})});C.sounds.push(s);draw();msg('Added “'+s.name+'”.')}catch(er){msg(er.message)}return}
 else if(t.id==='uck'){$('#ust').textContent='Checking…';try{up=await api('/admin/update/check',{method:'POST',headers:J})}catch(er){up={error:er.message}}draw();return}
 else if(t.id==='uin'){$('#ust').textContent='Downloading and installing. Presenter Remote will restart.';try{await api('/admin/update/install',{method:'POST',headers:J})}catch(er){$('#ust').textContent=er.message}return}
-else if(t.id==='axo'){try{await api('/admin/permissions/open',{method:'POST',headers:J})}catch(er){}return}
-else if(t.id==='axc'){try{info=await api('/admin/data')}catch(er){}stat();return}
 else if(t.id==='cp'){navigator.clipboard.writeText(info.url);t.textContent='Copied';return}
-else if(t.id==='nt'){if(!confirm('Generating a new link signs out every paired device. Continue?'))return;const r=await api('/admin/newtoken',{method:'POST',headers:{'X-Admin':'1'}});info.url=r.url}
+else if(t.id==='cp2'){navigator.clipboard.writeText(info.url_local);t.textContent='Copied';return}
+else if(t.id==='nt'){if(!confirm('The old QR code and link will stop working. Devices that are already paired stay connected. Continue?'))return;const r=await api('/admin/newtoken',{method:'POST',headers:{'X-Admin':'1'}});info.url=r.url;info.url_local=r.url_local}
 else return;
 draw()});
-c.addEventListener('change',async e=>{const t=e.target,d=t.dataset,p=C&&prof();
-if(d.pt!==undefined){const b=listOf(t)[d.pt];PT.forEach(x=>delete b[x]);b[t.value]=t.value==='action'?(Object.keys(C.default.keys)[0]||''):'';mark();draw()}
+c.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
+if(d.pt!==undefined){const b=listOf(t)[d.pt];PT.forEach(x=>delete b[x]);b[t.value]=t.value==='action'?(Object.keys(C.keys)[0]||''):t.value==='sound'?((C.sounds||[])[0]||{id:''}).id:'';mark();draw()}
+else if(d.ps!==undefined){listOf(t)[d.ps].sound=t.value;mark()}
+else if(d.rf!==undefined){rem().fav=t.checked;mark()}
+else if(d.rg!==undefined){rem().global=t.checked;mark()}
 else if(t.id==='sff'&&t.files[0]){const f=t.files[0];try{const s=await api('/admin/sound/upload?fn='+encodeURIComponent(f.name)+'&name='+encodeURIComponent($('#sfn').value),{method:'POST',headers:{'X-Admin':'1'},body:f});C.sounds.push(s);draw();msg('Added “'+s.name+'”.')}catch(er){msg(er.message)}}
 else if(d.pa!==undefined){listOf(t)[d.pa].action=t.value;mark()}
-else if(t.id==='inh'){if(t.checked)delete p.pad;else p.pad=JSON.parse(JSON.stringify(C.default.pad));mark();draw()}
 else if(t.id==='uau'){C.auto_update=t.checked;mark()}
-else if(d.tab){C.tabs=TT.filter(x=>document.querySelector(`[data-tab="${x}"]`).checked);mark()}
-else if(d.dt){const id=d.dt.split(':')[0];C.devices[id].tabs=TT.filter(x=>document.querySelector(`[data-dt="${id}:${x}"]`).checked);mark()}});
+else if(t.id==='req'){C.require_approval=t.checked;mark()}
+else if(d.tab){C.hide_default=C.remotes.map(r=>r.id).filter(x=>!document.querySelector(`[data-tab="${x}"]`).checked);mark()}
+else if(d.dt){const id=d.dt.split('|')[0];C.devices[id].hide=C.remotes.map(r=>r.id).filter(x=>!document.querySelector(`[data-dt="${id}|${x}"]`).checked);mark()}});
 const MOD=['ctrl','alt','shift','cmd'],CODES={Period:'.',Comma:',',Slash:'/',Backslash:'\\',Minus:'-',Equal:'=',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backquote:'`',Space:'space',Enter:'enter',Escape:'esc',Backspace:'backspace',Delete:'delete',Home:'home',End:'end',PageUp:'page_up',PageDown:'page_down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Tab:'tab'};
 const keyName=e=>{const c=e.code;if(CODES[c])return CODES[c];if(/^Key[A-Z]$/.test(c))return c[3].toLowerCase();if(/^(Digit|Numpad)\d$/.test(c))return c.slice(-1);if(/^F([1-9]|1[0-2])$/.test(c))return c.toLowerCase();return''};
-const stored=t=>t.dataset.key!==undefined?(prof().keys||{})[t.dataset.key]||'':listOf(t)[t.dataset.pv].keys||'';
+const stored=t=>t.dataset.key!==undefined?keysOf()[t.dataset.key]||'':listOf(t)[t.dataset.pv].keys||'';
 c.addEventListener('keydown',e=>{const t=e.target;if(t.dataset.cap===undefined)return;
 const m=[e.ctrlKey,e.altKey,e.shiftKey,e.metaKey];
 if(e.key==='Tab'&&!m.some(Boolean))return;
@@ -164,7 +195,7 @@ c.addEventListener('focusout',e=>{const t=e.target;if(t.dataset.cap!==undefined)
 document.querySelector('.sb').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){sec=+b.dataset.s;draw();if(sec===4)loadUp().then(draw)}});
 $('#save').onclick=async()=>{try{await api('/admin/config',{method:'POST',headers:J,body:JSON.stringify(C)});dirty=false;await load();$('#save').disabled=true;$('#save').textContent='Saved'}catch(e){alert('Couldn’t save your changes: '+e.message)}};
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
-setInterval(async()=>{try{const d=await api('/admin/data');info.phones=d.phones;info.online=d.online;info.access=d.access;info.app=d.app;info.seen=d.seen;stat()}catch{}},3000);
+setInterval(async()=>{try{const d=await api('/admin/data');info.phones=d.phones;info.online=d.online;info.access=d.access;info.pending=d.pending;info.app=d.app;info.seen=d.seen;stat()}catch{}},2000);
 load();
 </script>
 </body>

@@ -1,42 +1,104 @@
 {
   "port": 8765,
   "token": "",
-  "tabs": [
-    "present",
-    "pad",
-    "media",
-    "mouse",
-    "sounds"
-  ],
-  "default": {
-    "keys": {
-      "next": "right",
-      "prev": "left",
-      "blackout": "b",
-      "start": "f5",
-      "stop": "esc"
-    },
-    "pad": [
-      {
-        "label": "Next slide",
-        "action": "next"
-      },
-      {
-        "label": "Previous slide",
-        "action": "prev"
-      },
-      {
-        "label": "Blackout",
-        "action": "blackout"
-      },
-      {
-        "label": "Start slideshow",
-        "action": "start"
-      }
-    ]
-  },
-  "apps": {},
   "devices": {},
   "sounds": [],
-  "global_pad": []
+  "global_pad": [],
+  "require_approval": true,
+  "pin": "",
+  "keys": {
+    "next": "right",
+    "prev": "left",
+    "blackout": "b",
+    "start": "f5",
+    "stop": "esc"
+  },
+  "remotes": [
+    {
+      "id": "present",
+      "name": "Present",
+      "match": [],
+      "keys": {},
+      "fav": true,
+      "global": false,
+      "controls": [
+        {
+          "type": "slides"
+        }
+      ]
+    },
+    {
+      "id": "general",
+      "name": "General",
+      "match": [],
+      "keys": {},
+      "fav": false,
+      "global": true,
+      "controls": [
+        {
+          "type": "button",
+          "label": "Next slide",
+          "action": "next"
+        },
+        {
+          "type": "button",
+          "label": "Previous slide",
+          "action": "prev"
+        },
+        {
+          "type": "button",
+          "label": "Blackout",
+          "action": "blackout"
+        },
+        {
+          "type": "button",
+          "label": "Start slideshow",
+          "action": "start"
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "name": "Media",
+      "match": [],
+      "keys": {},
+      "fav": true,
+      "global": false,
+      "controls": [
+        {
+          "type": "media"
+        }
+      ]
+    },
+    {
+      "id": "mouse",
+      "name": "Mouse",
+      "match": [],
+      "keys": {},
+      "fav": true,
+      "global": false,
+      "controls": [
+        {
+          "type": "touchpad"
+        },
+        {
+          "type": "keybar"
+        }
+      ]
+    },
+    {
+      "id": "sounds",
+      "name": "Sounds",
+      "match": [],
+      "keys": {},
+      "fav": true,
+      "global": false,
+      "controls": [
+        {
+          "type": "sounds"
+        }
+      ]
+    }
+  ],
+  "hide_default": []
 }

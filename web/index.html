@@ -55,6 +55,11 @@ input[type=checkbox]{width:44px;height:24px;accent-color:#6DB3FF;flex:none}
 .list{padding:6px}.opt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:none;text-align:left}
 .opt.on{background:#1B2A44;color:#8CC2FF;font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:#262B35;color:#F2F4F7;padding:10px 16px;border-radius:12px;font-size:13px;z-index:7;max-width:90vw;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.hrow{display:flex;gap:6px;align-items:center}.hrow .opt{flex:1}
+.rm{width:44px;height:44px;border:0;border-radius:12px;background:none;color:#9AA3B2;display:flex;align-items:center;justify-content:center;flex:none}
+.in{width:100%;height:44px;border-radius:12px;border:1px solid #2F3643;background:#0F1115;color:#F2F4F7;padding:0 12px;font:inherit;user-select:text;-webkit-user-select:text}
+.g{flex:none}.g button.tile{height:104px;flex-direction:column;justify-content:space-between;align-items:flex-start}
+.dv{height:1px;background:#2F3643;flex:none}.sug{border:0;border-radius:12px;background:#1B2A44;color:#8CC2FF;min-height:40px;font-weight:600;width:100%;flex:none}#sg:empty{display:none}
 </style>
 </head>
 <body>
@@ -78,39 +83,58 @@ media:'<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" 
 l:'<path d="M15 5l-7 7 7 7"/>',r:'<path d="M9 5l7 7-7 7"/>',pv:'<path d="M5 5v14M7 12l10-7v14z"/>',nx:'<path d="M19 5v14M17 12L7 5v14z"/>',mi:'<path d="M5 12h14"/>',pl:'<path d="M12 5v14M5 12h14"/>',
 snd:'<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/>',pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
 lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.5-1.4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',check:'<path d="M5 12l5 5 9-10"/>'};
-const TABS={present:['Present',P.play],pad:['Pad',P.pad],media:['Media',P.media],mouse:['Mouse',P.mouse],sounds:['Sounds',P.snd]};
-let T=localStorage.t||'',ws,L=null,pad={pk:'default',labels:[]},gpad=[],mp=null,vo=null,dg={},tab=null,ms=null,st='wait',msg='',fapp='',lk='',lkAt=0,synced=false,everOk=false,
+const GRID='<circle cx="5" cy="6" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="18" r="1.5"/><path d="M10 6h10M10 12h10M10 18h10"/>';
+let hosts=[];try{hosts=JSON.parse(localStorage.getItem('hosts')||'[]')}catch{}
+const saveHosts=()=>localStorage.setItem('hosts',JSON.stringify(hosts));
+function upsert(h){if(!h||!h.id)return;const c={};['n','a','alts'].forEach(k=>{if(h[k]!==undefined&&h[k]!=='')c[k]=h[k]});const i=hosts.findIndex(x=>x.id===h.id);if(i<0)hosts.push({id:h.id,n:'Computer',...c});else hosts[i]={...hosts[i],...c};saveHosts()}
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>{try{return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))))}catch{return null}};
+const hm=location.hash.match(/#s=([^&]+)/);
+if(hm){const s=b64d(hm[1])||{};(s.h||[]).forEach(upsert);if(s.m){localStorage.setItem('dkey',s.m.k);localStorage.setItem('did',s.m.d)}history.replaceState(0,'',location.pathname+location.search)}
+const qt=new URLSearchParams(location.search).get('t');
+let KEY=localStorage.getItem('dkey')||'',PT=qt||localStorage.getItem('t')||'',PIN='',pairing='',curHid='',fails=0;
+if(qt)history.replaceState(0,'',location.pathname);
+let ws,L=null,cur='',auto='',gpad=[],mp=null,vo=null,dg={},ms=null,st='wait',msg='',fapp='',lk='',lkAt=0,synced=false,everOk=false,
 sw=localStorage.sw!=='0',vib=localStorage.v!=='0',rt;
 const ua=navigator.userAgent,DN=/iPad/.test(ua)?'iPad':/iPhone/.test(ua)?'iPhone':/Android/.test(ua)?(/Mobile/.test(ua)?'Android phone':'Android tablet'):'Phone';
 const DID=localStorage.did||(localStorage.did=String(Date.now())+Math.random().toString(36).slice(2,10));
-const q=new URLSearchParams(location.search).get('t');
-if(q){T=q;localStorage.t=q;history.replaceState(0,'','/')}
+
 const nm=a=>(L&&L.names&&L.names[a])||a;
 function toast(m){const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3500)}
 function send(o){if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));if(vib&&navigator.vibrate&&!['move','scroll','ping','vol','type','lock'].includes(o.a))navigator.vibrate(12)}}
-const fire=b=>{send({a:b.dataset.a,i:b.dataset.i,k:b.dataset.k,b:b.dataset.b,id:b.dataset.id,pk:b.dataset.a==='pad'?pad.pk:undefined});
-if(b.dataset.k==='playpause'){if(mp)mp.playing=!mp.playing;media();setTimeout(()=>send({a:'ping',t:Date.now(),pk:pad.pk,m:1}),600)}
+const fire=b=>{send({a:b.dataset.a,i:b.dataset.i,k:b.dataset.k,b:b.dataset.b,id:b.dataset.id,r:b.dataset.r});
+if(b.dataset.k==='playpause'){if(mp)mp.playing=!mp.playing;media();setTimeout(()=>send({a:'ping',t:Date.now(),m:1}),600)}
 if(b.dataset.k==='mute'&&vo){vo.m=!vo.m;media()}};
-function status(){const c=$('#st');c.className='chip '+(st==='ok'?'ok':st==='bad'?'bad':'wait');
-c.innerHTML=st==='ok'?'<span class="dot"></span>Connected':st==='bad'?esc(msg):(everOk?'Reconnecting…':'Connecting…');
-$('#ap').textContent=st==='ok'?(lk?'Locked to '+nm(lk):fapp?'Following '+nm(fapp):''):'';
+function status(){const c=$('#st'),S={wait:['Awaiting approval','wait'],pin:['PIN needed','wait'],badpin:['PIN needed','wait'],denied:['Not approved','bad'],blocked:['Blocked','bad'],out:['Signed out','bad'],none:['Not paired','bad']},pr=pairing&&S[pairing];
+c.className='chip '+(pr?pr[1]:st==='ok'?'ok':'wait');
+c.innerHTML=pr?pr[0]:st==='ok'?'<span class="dot"></span>Connected':(everOk?'Reconnecting…':'Connecting…');
+$('#ap').textContent=!pr&&st==='ok'?(lk?'Locked to '+nm(lk):fapp?'Following '+nm(fapp):''):'';
 const b=$('#lkb');b.innerHTML=ic(lk?P.lock:P.unlock);b.classList.toggle('on',!!lk);b.setAttribute('aria-pressed',lk?'true':'false');b.setAttribute('aria-label',lk?'Unlock '+nm(lk):'Lock to the front app')}
 function setLock(a){lk=a;localStorage.lock=a;lkAt=Date.now();send({a:'lock',app:a,sw});status();if(!$('#mn').hidden)drawMenu()}
 $('#lkb').onclick=()=>{if(lk)setLock('');else if(fapp)setLock(fapp);else toast('No app detected yet. Bring an app to the front on your computer first.')};
 const grid=(arr,a)=>`<div class="g">${arr.map((l,i)=>`<button class="card" data-a="${a}" data-i="${i}">${esc(l)}</button>`).join('')}</div>`;
-function views(){return{
-present:`<div class="pr"><button data-a="prev" aria-label="Previous slide">${ic(P.l,88)}</button><button class="nx" data-a="next" aria-label="Next slide">${ic(P.r,88)}</button></div>`,
-pad:`<div class="sec">${lk?'Locked · ':''}${pad.pk==='default'?'All apps':esc(nm(pad.pk))}</div>`+(pad.labels.length?grid(pad.labels,'pad'):'<p class="m">No buttons for this app yet. Add them in Presenter Remote on your computer.</p>')+(gpad.length?`<div class="sep">Global</div>`+grid(gpad,'gpad'):''),
+const iconFor=r=>{const k=r.controls.map(c=>c.type);return k.includes('slides')?P.play:k.includes('media')?P.media:k.includes('touchpad')?P.mouse:k.includes('sounds')?P.snd:P.pad};
+function block(type,r){const id=esc(r.id);return{
+slides:`<div class="pr"><button data-a="prev" data-r="${id}" aria-label="Previous slide">${ic(P.l,88)}</button><button class="nx" data-a="next" data-r="${id}" aria-label="Next slide">${ic(P.r,88)}</button></div>`,
 media:`<div class="card"><div class="b" id="nw" style="min-height:20px"></div><input type="range" id="tl" min="0" max="0" step="1" value="0" aria-label="Playback position" style="margin-top:8px"><div class="row m"><span id="te">0:00</span><span id="td">0:00</span></div></div>
 <div class="mid"><button class="rb" style="width:80px;height:80px" data-a="media" data-k="prev" aria-label="Previous track">${ic(P.pv,32)}</button><button class="rb" id="pp" style="width:112px;height:112px;background:#1F6FEB;color:#fff" data-a="media" data-k="playpause" aria-label="Play or pause"></button><button class="rb" style="width:80px;height:80px" data-a="media" data-k="next" aria-label="Next track">${ic(P.nx,32)}</button></div>
 <div class="card"><div class="row"><span class="b">Volume</span><span class="m" id="vl"></span></div><div class="r3"><button id="mu" style="width:96px" data-a="media" data-k="mute"></button><input type="range" id="vs" min="0" max="100" step="1" aria-label="Volume"></div></div>`,
-mouse:`<div id="tp" class="card tp"><div style="color:#6DB3FF">${ic(P.mouse,40)}</div><div class="b">Trackpad</div><div class="m" style="padding:0 16px">Tap to click · Two-finger tap to right-click<br>Two fingers to scroll · Tap, hold and drag to drag</div></div>
-<div class="kb">
+touchpad:`<div id="tp" class="card tp"><div style="color:#6DB3FF">${ic(P.mouse,40)}</div><div class="b">Trackpad</div><div class="m" style="padding:0 16px">Tap to click · Two-finger tap to right-click<br>Two fingers to scroll · Tap, hold and drag to drag</div></div>`,
+keybar:`<div class="kb">
 <div class="k5"><button id="kbd">Keyboard</button>${[['ctrl','Ctrl','Control'],['alt',isMac()?'Opt':'Alt',isMac()?'Option':'Alt'],['shift','Shift','Shift'],['cmd',isMac()?'Cmd':'Win',isMac()?'Command':'Windows key']].map(([m,l,n])=>`<button data-m="${m}" aria-pressed="false" aria-label="${n}, applies to the next key">${l}</button>`).join('')}</div>
 <div class="k6">${[['esc','Esc','Escape'],['tab','Tab','Tab'],['left','←','Left arrow'],['up','↑','Up arrow'],['down','↓','Down arrow'],['right','→','Right arrow'],['delete','Del','Delete'],['home','Home','Home'],['end','End','End'],['page_up','PgUp','Page up'],['page_down','PgDn','Page down'],['f5','F5','F5']].map(([k,l,n])=>`<button data-hk="${k}" aria-label="${n}">${l}</button>`).join('')}</div>
 <div class="scs">${[['copy','Copy'],['paste','Paste'],['cut','Cut'],['undo','Undo'],['all','Select all'],['save','Save'],['find','Find'],['switch','Switch app']].map(([k,l])=>`<button data-sc="${k}">${l}</button>`).join('')}</div></div><textarea id="ki" aria-label="Keyboard input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0"></textarea>`,
-sounds:(L.sounds&&L.sounds.length?grid(L.sounds.map(s=>s.name),'sound').replace(/data-i="(\d+)"/g,(_,i)=>`data-id="${esc(L.sounds[i].id)}"`):'<p class="m">No sounds yet. Add sounds in Presenter Remote on your computer.</p>')+`<button class="card b" data-a="sstop" style="margin-top:auto">Stop all</button>`
-}}
+sounds:(L.sounds&&L.sounds.length?grid(L.sounds.map(s=>s.name),'sound').replace(/data-i="(\d+)"/g,(_,i)=>`data-id="${esc(L.sounds[i].id)}"`):'<p class="m">No sounds yet. Add sounds in Presenter Remote on your computer.</p>')+`<button class="card b" data-a="sstop" style="flex:none;margin-top:auto">Stop all</button>`}[type]||''}
+function controlsHTML(r){let out='',btns=[];const once=new Set(),flush=()=>{if(btns.length){out+=`<div class="g">${btns.join('')}</div>`;btns=[]}};
+r.controls.forEach((c,i)=>{if(c.type==='button'){btns.push(`<button class="card" data-a="btn" data-r="${esc(r.id)}" data-i="${i}">${esc(c.label)}</button>`);return}
+flush();
+if(c.type==='label')out+=`<div class="sec">${esc(c.text)}</div>`;else if(c.type==='divider')out+='<div class="dv"></div>';else if(!once.has(c.type)){once.add(c.type);out+=block(c.type,r)}});
+flush();
+if(r.global&&gpad.length)out+='<div class="sep">Global</div>'+grid(gpad,'gpad');
+return out||'<p class="m">This remote is empty. Add controls in Presenter Remote on your computer.</p>'}
+function suggest(){const e=$('#sg');if(!e)return;const r=L.remotes.find(x=>x.id===auto);e.innerHTML=r&&r.id!==cur?`<button class="sug" data-go="${esc(r.id)}">${esc(r.name)} is in front · Open</button>`:''}
+function follow(a){if(a===auto)return;auto=a;const r=L.remotes.find(x=>x.id===cur);
+if(r&&(r.match.length||r.id==='general')){const next=a||'general';if(next!==cur&&L.remotes.some(x=>x.id===next)){cur=next;render();return}}suggest()}
 const ft=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function media(){const g=id=>document.getElementById(id),p=g('pp');if(p)p.innerHTML=ic(mp&&mp.playing?P.pause:P.play,48);
 const n=g('nw');if(n)n.textContent=mp?(mp.title||(mp.playing?'Playing':'Paused')):'Nothing playing';
@@ -121,11 +145,16 @@ tl.oninput=()=>{dg.tl=1;$('#te').textContent=ft(+tl.value)};
 tl.onchange=()=>{send({a:'seek',pos:+tl.value});if(mp)mp.pos=+tl.value;setTimeout(()=>dg.tl=0,1200)};
 vs.oninput=()=>{dg.vs=1;$('#vl').textContent=vs.value+'%';if(Date.now()-lt>80){lt=Date.now();send({a:'vol',v:+vs.value})}};
 vs.onchange=()=>{send({a:'vol',v:+vs.value});if(vo){vo.v=+vs.value;vo.m=false}setTimeout(()=>dg.vs=0,1200)}}
-function render(){if(!L)return;const tabs=L.tabs.filter(t=>TABS[t]);if(!tabs.length)tabs.push('present');if(!tabs.includes(tab))tab=tabs[0];
-$('#n').innerHTML=tabs.map(t=>`<button data-t="${t}"${t===tab?' class="on" aria-current="page"':''}>${ic(TABS[t][1])}${TABS[t][0]}</button>`).join('');
-$('#v').innerHTML=views()[tab];
-if(tab==='mouse'){tpInit();kbInit()}
-if(tab==='media'){media();mediaInit();send({a:'ping',t:Date.now(),pk:pad.pk,m:1})}}
+function render(){if(!L)return;const rs=L.remotes,has=id=>rs.some(r=>r.id===id);
+if(cur!=='__home'&&!has(cur))cur=has(auto)?auto:has('present')?'present':rs[0]?rs[0].id:'__home';
+const nav=(id,name,icon)=>`<button data-go="${esc(id)}"${id===cur?' class="on" aria-current="page"':''}>${ic(icon)}${esc(name)}</button>`;
+$('#n').innerHTML=rs.filter(r=>r.fav).slice(0,4).map(r=>nav(r.id,r.name,iconFor(r))).join('')+nav('__home','All',GRID);
+const r=rs.find(x=>x.id===cur);
+$('#v').innerHTML=r?`<div id="sg"></div><div class="sec">${esc(r.name)}</div>`+controlsHTML(r):`<div class="sec">All remotes</div><div class="g">${rs.map(x=>`<button class="card tile" data-go="${esc(x.id)}">${ic(iconFor(x),28)}<span>${esc(x.name)}</span></button>`).join('')}</div>`;
+suggest();
+if($('#tp'))tpInit();
+if($('#ki'))kbInit();
+if($('#tl')){media();mediaInit();send({a:'ping',t:Date.now(),m:1})}}
 function tpInit(){const e=$('#tp'),a={x:0,y:0,s:0};let s=null,last=0,drag=false,ht;
 e.ontouchstart=v=>{v.preventDefault();const n=v.touches.length,f=v.touches[0];
 if(!s){s={max:n,x:f.clientX,y:f.clientY,t:Date.now(),mv:0,dt:n===1&&Date.now()-last<300};
@@ -152,39 +181,75 @@ k.addEventListener('input',e=>{if(e.isComposing)return;
 if(e.inputType==='insertText'&&e.data){if(mods.size&&e.data.length===1)sendKey(e.data.toLowerCase());else send({a:'type',text:e.data})}
 else if(e.inputType==='insertLineBreak')sendKey('enter');else if(e.inputType==='deleteContentBackward')sendKey('backspace');R()});
 k.addEventListener('compositionend',e=>{if(e.data)send({a:'type',text:e.data});R()})}
-function conn(){clearTimeout(rt);st='wait';synced=false;status();
-ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws?t='+encodeURIComponent(T)+'&id='+DID+'&n='+encodeURIComponent(DN));
+function go(u){location.href=u}
+function pairCard(){const k=pairing,card=(h,b)=>{$('#v').innerHTML=`<div class="card"><div class="b">${h}</div><p class="m" style="margin:8px 0 0">${b}</p></div>`;$('#n').innerHTML=''};
+if(k==='wait')card('Waiting for approval','On your computer, open Presenter Remote and choose Approve. The request expires after 2 minutes.');
+else if(k==='pin'||k==='badpin'){$('#v').innerHTML=`<div class="card"><div class="b">Enter the pairing PIN</div><p class="m" style="margin:8px 0 12px">${k==='badpin'?'That PIN isn’t right. ':''}The PIN is set in Presenter Remote on your computer, under Pairing.</p><input class="in" id="pn" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Pairing PIN"><button class="card b" id="pg" style="width:100%;margin-top:12px;background:#1F6FEB;color:#fff">Continue</button></div>`;$('#n').innerHTML='';
+$('#pg').onclick=()=>{PIN=$('#pn').value.trim();pairing='';conn()}}
+else if(k==='denied')card('Not approved','The computer didn’t approve this device. Scan the QR code again to try again.');
+else if(k==='blocked')card('Too many attempts','Wait a few minutes, then try again.');
+else if(k==='out')card('This device was signed out','Scan the QR code in Presenter Remote on your computer to pair it again.');
+else card('This device isn’t paired yet','Scan the QR code in Presenter Remote on your computer, or open its pairing link on this device.')}
+async function findHost(){const h=hosts.find(x=>x.id===curHid);if(!h||!KEY||Date.now()-scanAt<60000)return;scanAt=Date.now();toast('Looking for your computer…');
+const cand=[...(h.alts||[]),h.a].filter((a,i,r)=>a&&a!==location.origin&&r.indexOf(a)===i),m=location.hostname.match(/^(\d+\.\d+\.\d+)\.\d+$/);
+if(m)for(let i=1;i<255;i++){const o='http://'+m[1]+'.'+i+':'+(location.port||80);if(o!==location.origin&&!cand.includes(o))cand.push(o)}
+const probe=async o=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),900);try{const j=await(await fetch(o+'/hello',{signal:c.signal})).json();return j.hid===curHid?o:null}catch{return null}finally{clearTimeout(t)}};
+let found=null,i=0;const run=async()=>{while(!found&&i<cand.length){const r=await probe(cand[i++]);if(r&&!found)found=r}};
+await Promise.all(Array.from({length:40},run));
+if(found)go(found+'/#s='+b64e({h:hosts,m:{id:curHid,k:KEY,d:DID}}));else toast('Couldn’t find your computer. Make sure it’s on and connected to the same Wi-Fi.')}
+const wsUrl=()=>{const p=new URLSearchParams({id:DID,n:DN});if(KEY)p.set('k',KEY);else{p.set('t',PT);if(PIN)p.set('pin',PIN)}return (location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws?'+p};
+let scanAt=0;
+function conn(){clearTimeout(rt);st='wait';synced=false;
+if(!KEY&&!PT){pairing='none';status();pairCard();return}
+if(pairing==='none'||pairing==='out')pairing='';
+status();
+ws=new WebSocket(wsUrl());
 ws.onmessage=e=>{const m=JSON.parse(e.data);
-if(m.layout){L=m.layout;pad=L.pad;gpad=L.gpad||[];fapp=L.app||'';
-if(!synced){synced=true;const s=localStorage.lock||'';if(s){lk=s;lkAt=Date.now();send({a:'lock',app:s,sw})}else lk=L.lock||''}else lk=L.lock||'';
-$('#hn').textContent=L.host;st='ok';everOk=true;render();status();if(!$('#mn').hidden)drawMenu()}
-if(m.pong){ms=Date.now()-m.pong;fapp=m.app;if(m.lock!==undefined&&Date.now()-lkAt>2500)lk=m.lock;mp=m.media||null;vo=m.vol||vo;st='ok';status();media();if(m.pad){pad=m.pad;if(tab==='pad')render()}}
+if(m.pair){pairing=m.pair;status();pairCard()}
+if(m.paired){KEY=m.paired.key;localStorage.setItem('dkey',KEY);localStorage.removeItem('t');PT='';PIN='';pairing='';upsert({id:m.paired.hid,a:location.origin})}
+if(m.layout){L=m.layout;gpad=L.gpad||[];fapp=L.app||'';curHid=L.hid;upsert({id:L.hid,n:L.host,a:location.origin,alts:L.addrs});fails=0;pairing='';
+if(!synced){synced=true;lk=localStorage.lock||'';lkAt=Date.now();send({a:'lock',app:lk,sw})}else lk=L.lock||'';
+$('#hn').textContent=L.host;st='ok';everOk=true;follow(L.auto||'');render();status();if(!$('#mn').hidden)drawMenu()}
+if(m.pong){ms=Date.now()-m.pong;fapp=m.app;if(m.lock!==undefined&&Date.now()-lkAt>2500)lk=m.lock;mp=m.media||null;vo=m.vol||vo;st='ok';status();media();if(m.auto!==undefined&&L)follow(m.auto)}
 if(m.err)toast(m.err)};
-ws.onclose=e=>{ms=null;if(e.code===4401){st='bad';msg='Not paired';status();$('#v').innerHTML='<div class="card"><div class="b">This phone isn’t paired yet</div><p class="m" style="margin:8px 0 0">Scan the QR code in Presenter Remote on your computer, or open its pairing link on this phone.</p></div>';$('#n').innerHTML='';return}
-st='wait';status();rt=setTimeout(conn,1500)}}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
+ws.onclose=e=>{ms=null;
+if(e.code===4401){if(KEY){localStorage.removeItem('dkey');KEY='';pairing='out'}else pairing='none';status();pairCard();return}
+if(e.code===4402||e.code===4403){status();pairCard();return}
+fails++;st='wait';status();if(fails>=3)findHost();rt=setTimeout(conn,1500)}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t){cur=t.dataset.go;render();return}
 const m=e.target.closest('[data-m]');if(m){mods.has(m.dataset.m)?mods.delete(m.dataset.m):mods.add(m.dataset.m);modUI();return}
 const h=e.target.closest('[data-hk]');if(h){sendKey(h.dataset.hk);return}
 const s=e.target.closest('[data-sc]');if(s){shortcut(s.dataset.sc);return}
 const b=e.target.closest('[data-a]');if(b)fire(b)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))conn()});
 setInterval(()=>{if(mp&&mp.playing&&mp.dur&&!dg.tl){mp.pos=Math.min(mp.dur,mp.pos+.5);media()}},500);
-setInterval(()=>send({a:'ping',t:Date.now(),pk:pad.pk,m:tab==='media'?1:0}),2000);
+setInterval(()=>send({a:'ping',t:Date.now(),m:document.getElementById('tl')?1:0}),2000);
+function checkHosts(){hosts.forEach(h=>{if(h.id===curHid||!h.a)return;const el=document.querySelector(`[data-st="${h.id}"]`);if(!el)return;const c=new AbortController(),t=setTimeout(()=>c.abort(),1500);
+fetch(h.a+'/hello',{signal:c.signal}).then(r=>r.json()).then(j=>{el.textContent=j.hid===h.id?'Online':'Address changed'}).catch(()=>{el.textContent='Offline'}).finally(()=>clearTimeout(t))})}
+function addComputer(v){v=v.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v='http://'+v+(/:\d+/.test(v)?'':':8765');let u;try{u=new URL(v)}catch{toast('That doesn’t look like a link or an address.');return}go(u.origin+'/'+u.search+'#s='+b64e({h:hosts}))}
 function drawMenu(){const m=$('#mn'),keys=[...new Set([...(L?L.apps:[]),...(lk?[lk]:[])])];
 const opt=(v,t)=>`<button class="opt${lk===v?' on':''}" role="radio" aria-checked="${lk===v}" data-lock="${esc(v)}"><span>${esc(t)}</span>${lk===v?ic(P.check,18):''}</button>`;
+const hl=hosts.map(h=>`<div class="hrow"><button class="opt${h.id===curHid?' on':''}" data-host="${esc(h.id)}"><span>${esc(h.n||'Computer')}<br><span class="m" data-st="${esc(h.id)}">${h.id===curHid?'This computer':'Checking…'}</span></span>${h.id===curHid?ic(P.check,18):''}</button>${h.id===curHid?'':`<button class="rm" data-rm="${esc(h.id)}" aria-label="Remove ${esc(h.n||'computer')} from the list">${ic(P.x,18)}</button>`}</div>`).join('');
 m.innerHTML=`<div class="row"><div class="b" style="font-size:17px">Settings</div><button class="hb" id="mx" aria-label="Close settings">${ic(P.x)}</button></div>
 <div class="card"><div class="b">${L?esc(L.host):'Not connected'}</div><div class="m">${L?esc(L.os)+(ms==null?'':' · Latency '+ms+' ms'):''}</div></div>
+<div class="sec">Computers</div>
+<div class="card list">${hl||'<div class="m" style="padding:8px">No computers saved yet.</div>'}</div>
+<div class="card"><div class="b">Add a computer</div><div class="m" style="margin:2px 0 10px">On the other computer, open Presenter Remote, go to Pairing, copy the link and paste it here.</div><input class="in" id="al" placeholder="Pairing link" aria-label="Pairing link or address" autocapitalize="off" autocorrect="off"><button class="card b" id="ab" style="width:100%;margin-top:10px;background:#262B35">Connect</button></div>
 <div class="sec">App lock</div>
 <div class="card list" role="radiogroup" aria-label="App lock">${opt('','Follow the front app')}${keys.map(k=>opt(k,nm(k))).join('')}</div>
-<label class="card row"><span><span class="b">Switch to the locked app</span><br><span class="m">Briefly brings it to the front to send each button, then switches back.</span></span><input type="checkbox" id="sw"${sw?' checked':''}></label>
+<label class="card row"><span><span class="b">Switch to the target app</span><br><span class="m">When an app’s remote, or a locked app, isn’t in front, bring it forward for each button, then switch back.</span></span><input type="checkbox" id="sw"${sw?' checked':''}></label>
 <div class="sec">Preferences</div>
 <label class="card row"><span class="b">Vibrate on tap</span><input type="checkbox" id="vb"${vib?' checked':''}></label>
 <button class="card b" id="fg" style="text-align:left;color:#FF9A9A">Forget this computer</button>`;
 $('#mx').onclick=()=>menu(false);
-$('#sw').onchange=e=>{sw=e.target.checked;localStorage.sw=sw?1:0;if(lk)send({a:'lock',app:lk,sw})};
+$('#sw').onchange=e=>{sw=e.target.checked;localStorage.sw=sw?1:0;send({a:'lock',app:lk,sw})};
 $('#vb').onchange=e=>{vib=e.target.checked;localStorage.v=vib?1:0};
-$('#fg').onclick=()=>{localStorage.removeItem('t');location.reload()};
-m.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>setLock(b.dataset.lock))}
+$('#fg').onclick=()=>{localStorage.removeItem('dkey');localStorage.removeItem('t');hosts=hosts.filter(x=>x.id!==curHid);saveHosts();location.reload()};
+$('#ab').onclick=()=>addComputer($('#al').value);
+m.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>setLock(b.dataset.lock));
+m.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>{const h=hosts.find(x=>x.id===b.dataset.host);if(h&&h.id!==curHid&&h.a)go(h.a+'/#s='+b64e({h:hosts}))});
+m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{hosts=hosts.filter(x=>x.id!==b.dataset.rm);saveHosts();drawMenu()});
+checkHosts()}
 function menu(open){$('#mn').hidden=$('#mb').hidden=!open;if(!open){$('#hm').focus();return}drawMenu();$('#mx').focus()}
 $('#hm').onclick=()=>menu(true);$('#mb').onclick=()=>menu(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#mn').hidden)menu(false)});

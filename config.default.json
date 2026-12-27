@@ -80,7 +80,17 @@
       "controls": [
         {
           "type": "touchpad"
-        },
+        }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "name": "Keyboard",
+      "match": [],
+      "keys": {},
+      "fav": false,
+      "global": false,
+      "controls": [
         {
           "type": "keybar"
         }
@@ -91,7 +101,7 @@
       "name": "Sounds",
       "match": [],
       "keys": {},
-      "fav": true,
+      "fav": false,
       "global": false,
       "controls": [
         {

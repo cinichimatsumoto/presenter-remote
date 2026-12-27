@@ -48,18 +48,20 @@ Starts in the background with a tray icon; `--foreground` stays in the terminal,
 To build locally: `pip install pyinstaller pillow`, `python tools/make_icon.py`, `pyinstaller presenter-remote.spec`.
 
 ## Using it
-Everything is organized into **remotes**. A remote is one screen on the phone. Present, General, Media, Mouse and Sounds are built in; add your own for any app.
+Everything is organized into **remotes**. A remote is one screen on the phone. Present, General, Media, Mouse, Keyboard and Sounds are built in; add your own for any app.
 
 **Settings window** (tray icon > Open Settings)
 - **Remotes:** choose a remote to edit its name, the apps that activate it, whether it is a favorite, whether it shows the global buttons, and its controls in order: button, slide buttons, media controls, touchpad, key bar and keyboard, sound grid, label, divider. A button sends a shortcut, runs an action (follows the remote's shortcuts), types text, opens something or plays a sound. **General** holds the default shortcuts. **Global buttons** form a strip under any remote that shows them.
+- **Templates, import and export:** add a ready-made remote for PowerPoint, Keynote (Mac), VLC, Spotify or OBS Studio. Export saves a remote to your Downloads folder; Import adds one after showing what its buttons do (buttons that open files or play sounds are left out). Only import files you trust, since buttons can press keys and type. Drag the dotted handle to reorder controls; a preview shows the result.
 - **Devices:** rename phones, choose which remotes each shows, or remove a phone to sign it out.
 - **Soundboard**, **Pairing** and **Updates** work as before.
 
 **On the phone**
-- The bottom bar has up to four favorite remotes and **All**, which lists every remote.
+- The bottom bar shows your first three favorites, **All** and **Settings**. **All** shows your Favorites, then everything else. **Basic Input** is one entry for the mouse and keyboard: opening it changes the bottom bar to Back, Mouse and Keyboard. Tap **Edit** to star favorites and reorder with the arrows; each phone keeps its own choice.
+- The look follows the phone's (and computer's) light or dark mode.
 - When an app with its own remote comes to the front, that remote opens by itself if you are on General or another app's remote. On Present, Media, Mouse or Sounds you get an "Open" button instead.
 - Buttons in an app's remote are meant for that app: if it isn't in front, the computer switches to it, sends, and switches back. Turn this off in the phone's Settings. The lock button (top right) pins an app.
-- Mouse is a touchpad (tap = left click, two-finger tap = right click, two fingers = scroll, tap then hold and drag = drag) with a key bar. Media follows the computer's playback.
+- Mouse is a touchpad (tap = left click, two-finger tap = right click, two fingers = scroll, tap then hold and drag = drag); Keyboard has its own screen. Media follows the computer's playback.
 
 Settings from earlier versions are converted to remotes on first start; a copy of the old file is kept as `config.backup.json`.
 

@@ -34,7 +34,8 @@ kb, mouse = Keyboard(), Mouse()
 LASTERR = {}
 CLIENTS, LOCKS, SEEN = {}, {}, {}  # SEEN: app key -> name as the system shows it
 OWN = {"presenterremote", "presenter remote", "python", "pythonw"}
-BUILTIN = ("present", "general", "media", "mouse", "sounds")  # remotes that always exist
+BUILTIN = ("present", "general", "media", "mouse", "keyboard", "sounds")
+CATEGORIES = {"mouse": "Basic input", "keyboard": "Basic input", "present": "Presentation", "media": "Media", "sounds": "Media"}  # remotes that always exist
 SOUNDS = DATA / "sounds"
 AUDIO = {".mp3", ".wav"}
 CTYPES = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav"}
@@ -61,8 +62,47 @@ def builtin_remotes(buttons):
     def r(rid, name, controls, fav, glob=False):
         return {"id": rid, "name": name, "match": [], "keys": {}, "fav": fav, "global": glob, "controls": controls}
     return [r("present", "Present", [{"type": "slides"}], True), r("general", "General", buttons, False, True),
-            r("media", "Media", [{"type": "media"}], True), r("mouse", "Mouse", [{"type": "touchpad"}, {"type": "keybar"}], True),
-            r("sounds", "Sounds", [{"type": "sounds"}], True)]
+            r("media", "Media", [{"type": "media"}], True), r("mouse", "Mouse", [{"type": "touchpad"}], True),
+            r("keyboard", "Keyboard", [{"type": "keybar"}], False), r("sounds", "Sounds", [{"type": "sounds"}], False)]
+
+
+def templates():
+    """Starter remotes for common apps, using each app's default shortcuts on this computer's system."""
+    mac = OS == "Darwin"
+    mod = "cmd" if mac else "ctrl"
+    b = lambda label, keys: {"type": "button", "label": label, "keys": keys}
+    slides, media = {"type": "slides"}, {"type": "media"}
+
+    def t(tid, name, match, controls, keys=None):
+        return {"id": tid, "name": name, "match": match, "keys": keys or {}, "fav": False, "global": True, "controls": controls}
+    show = {"next": "right", "prev": "left"}
+    out = [t("powerpoint", "PowerPoint", ["powerpnt", "microsoft powerpoint"],
+             [slides, b("From start", "cmd+shift+enter" if mac else "f5"), b("From this slide", "cmd+enter" if mac else "shift+f5"),
+              b("Black screen", "b"), b("White screen", "w"), b("End show", "esc")] + ([] if mac else [b("Laser pointer", "ctrl+l")]), show),
+           t("vlc", "VLC", ["vlc"],
+             [b("Play / Pause", "space"), b("Full screen", "cmd+f" if mac else "f"), b("Back 10 s", "cmd+ctrl+left" if mac else "alt+left"),
+              b("Forward 10 s", "cmd+ctrl+right" if mac else "alt+right"), b("Volume up", mod + "+up"), b("Volume down", mod + "+down"), b("Mute", "m")]),
+           t("spotify", "Spotify", ["spotify"],
+             [media, b("Shuffle", "alt+s" if mac else "ctrl+s"), b("Repeat", "alt+r" if mac else "ctrl+r"), b("Like", "alt+shift+b"), b("Search", mod + "+k")]),
+           t("obs", "OBS Studio", ["obs", "obs64"],
+             [{"type": "label", "text": "Set the same keys in OBS > Settings > Hotkeys"}] +
+             [b(label, f"ctrl+alt+{key}") for label, key in (("Scene 1", "1"), ("Scene 2", "2"), ("Scene 3", "3"), ("Scene 4", "4"), ("Record", "r"), ("Stream", "s"), ("Mute mic", "m"))])]
+    if mac:
+        out.insert(1, t("keynote", "Keynote", ["keynote"], [slides, b("Play slideshow", "cmd+alt+p"), b("Black screen", "b"), b("White screen", "w"), b("End show", "esc")], show))
+    return out
+
+
+def add_keyboard(cfg):
+    """Keyboard used to be part of the Mouse remote; give it its own."""
+    at = next((n for n, r in enumerate(cfg["remotes"]) if r["id"] == "mouse"), len(cfg["remotes"]) - 1)
+    mouse = cfg["remotes"][at] if cfg["remotes"] else None
+    if mouse and [c["type"] for c in mouse["controls"]] == ["touchpad", "keybar"]:
+        mouse["controls"] = [{"type": "touchpad"}]
+    cfg["remotes"].insert(at + 1, {"id": "keyboard", "name": "Keyboard", "match": [], "keys": {}, "fav": False, "global": False,
+                                   "controls": [{"type": "keybar"}]})
+    for hidden in [cfg.get("hide_default", []), *[d.get("hide", []) for d in cfg.get("devices", {}).values()]]:
+        if "mouse" in hidden:
+            hidden.append("keyboard")
 
 
 def to_remotes(cfg):
@@ -80,7 +120,7 @@ def to_remotes(cfg):
     every = ["present", "pad", "media", "mouse", "sounds"]
 
     def hidden(tabs):
-        out = [x for x in ("present", "media", "mouse", "sounds") if x not in tabs]
+        out = [x for x in ("present", "media", "mouse", "sounds") if x not in tabs] + ([] if "mouse" in tabs else ["keyboard"])
         return out + ([] if "pad" in tabs else ["general"] + [r["id"] for r in remotes[len(BUILTIN):]])
     cfg["hide_default"] = hidden(cfg.pop("tabs", every))
     for dv in cfg.get("devices", {}).values():
@@ -101,6 +141,9 @@ def load():
         changed = True
     cfg.setdefault("keys", {})
     cfg.setdefault("hide_default", [])
+    if not any(r["id"] == "keyboard" for r in cfg["remotes"]):
+        add_keyboard(cfg)
+        changed = True
     cfg.setdefault("devices", {})
     cfg.setdefault("sounds", [])
     cfg.setdefault("global_pad", [])
@@ -632,7 +675,7 @@ async def layout(cfg, did=None):
     names = {**SEEN, **{m: r["name"] for r in cfg["remotes"] for m in r["match"]}}
     return {"host": socket.gethostname(), "os": {"Darwin": "macOS"}.get(OS, OS), "app": fa, "lock": l["app"] if l else "",
             "hid": cfg["host_id"], "addrs": addrs(cfg), "auto": auto["id"] if auto else "",
-            "remotes": [{"id": r["id"], "name": r["name"], "fav": r["fav"], "global": r["global"], "match": r["match"],
+            "remotes": [{"id": r["id"], "name": r["name"], "cat": CATEGORIES.get(r["id"], "Apps"), "fav": r["fav"], "global": r["global"], "match": r["match"],
                          "controls": [public(c) for c in r["controls"]]} for r in shown],
             "gpad": labels(cfg["global_pad"]), "sounds": [{"id": s["id"], "name": s["name"]} for s in cfg["sounds"]],
             "apps": list(dict.fromkeys([*[m for r in cfg["remotes"] for m in r["match"]], *list(SEEN)[-12:]])), "names": names}
@@ -909,7 +952,7 @@ async def a_data(req):
     return web.json_response({"cfg": {**{k: v for k, v in cfg.items() if k not in ("token", "port", "devices")},
                                           "devices": {i: {k: v for k, v in dv.items() if k != "key_hash"} for i, dv in cfg["devices"].items()}}, "seen": [{"k": k, "n": n} for k, n in list(SEEN.items())[-20:]],
                               "app": await front(), "phones": len(CLIENTS), "online": list(CLIENTS.values()), "access": ax_trusted(), "url": link(cfg),
-                              "url_local": link_local(cfg), "pending": [{"id": i, "name": p["name"], "ip": p["ip"]} for i, p in PENDING.items()]})
+                              "url_local": link_local(cfg), "templates": templates(), "pending": [{"id": i, "name": p["name"], "ip": p["ip"]} for i, p in PENDING.items()]})
 
 
 @local
@@ -1021,6 +1064,20 @@ async def a_perm_open(req):
 
 
 @local
+async def a_export(req):
+    r = (await req.json()).get("remote") or {}
+    name = "".join(c for c in str(r.get("name", "")) if c.isalnum() or c in " -_").strip() or "remote"
+    folder = Path.home() / "Downloads"
+    folder.mkdir(exist_ok=True)
+    path, n = folder / f"{name}.remote.json", 2
+    while path.exists():
+        path, n = folder / f"{name} {n}.remote.json", n + 1
+    path.write_text(json.dumps({"presenter_remote": 1, "remote": {k: r.get(k) for k in ("name", "match", "keys", "global", "controls")}},
+                               indent=2, ensure_ascii=False), encoding="utf-8")
+    return web.json_response({"path": str(path)})
+
+
+@local
 async def a_newtoken(req):
     cfg = load()
     cfg["token"] = secrets.token_urlsafe(12)
@@ -1034,7 +1091,7 @@ def build():
     app.cleanup_ctx.append(upd_loop)
     app.add_routes([web.get("/ws", ws_handler), web.get("/", phone_page), web.get("/admin", a_page), web.get("/admin/data", a_data),
                     web.get("/admin/qr.svg", a_qr), web.post("/admin/config", a_config), web.post("/admin/sound/upload", a_upload), web.post("/admin/sound/link", a_link),
-                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken), web.post("/admin/pair/decide", a_decide), web.get("/hello", hello), web.post("/admin/permissions/open", a_perm_open),
+                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken), web.post("/admin/export", a_export), web.post("/admin/pair/decide", a_decide), web.get("/hello", hello), web.post("/admin/permissions/open", a_perm_open),
                     web.get("/admin/update", a_upd), web.post("/admin/update/check", a_upd_check), web.post("/admin/update/install", a_upd_install)])
     return app
 

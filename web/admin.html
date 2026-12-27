@@ -5,37 +5,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Presenter Remote</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='14' fill='%231F6FEB'/%3E%3Cpath d='M26 18v28l21-14z' fill='white'/%3E%3C/svg%3E">
+<meta name="color-scheme" content="light dark">
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0F1115;color:#F2F4F7;font-size:14px}
+:root{color-scheme:light dark;--bg:#F5F6F8;--surface:#FFFFFF;--surface2:#ECEEF2;--nav:#FFFFFF;--line:#E3E6EC;--dash:#B6BDC9;--text:#14171D;--text2:#3B424F;--muted:#5F6877;--accent:#1F6FEB;--accent-text:#0B5FD8;--accent-soft:#E3EEFD;--ok-bg:#DDF5E8;--ok:#0F6B3B;--warn-bg:#FFF1CC;--warn:#7A5200;--bad-bg:#FDE3E1;--bad:#B3261E;--dot:#1FA463;--shadow:0 1px 2px rgba(20,23,29,.06),0 2px 10px rgba(20,23,29,.04)}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1014;--surface:#181B21;--surface2:#23272F;--nav:#121419;--line:#252A33;--dash:#4A5363;--text:#F2F4F7;--text2:#C3CAD6;--muted:#9AA3B2;--accent-text:#7DB8FF;--accent-soft:#1B2A44;--ok-bg:#12301F;--ok:#5BE39A;--warn-bg:#3A2E10;--warn:#FFC857;--bad-bg:#3A1515;--bad:#FF9A9A;--dot:#3DD68C;--shadow:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;transition:transform .12s ease,background-color .2s,color .2s,filter .12s}
+button:active:not(:disabled){transform:scale(.95);filter:brightness(.94)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
 .w{display:flex;min-height:100vh}
-.sb{width:230px;flex:none;background:#14171D;border-right:1px solid #262B35;padding:24px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
-.sb>button{height:44px;border:0;border-radius:12px;background:none;color:#C3CAD6;font:500 14px inherit;text-align:left;padding:0 14px;cursor:pointer}
-.sb>.on{background:#1B2A44;color:#8CC2FF;font-weight:600}
-.mn{flex:1;padding:28px 36px;max-width:980px}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
-.h{font-size:24px;font-weight:700}.m{color:#9AA3B2;font-size:13px;line-height:18px}.b{font-weight:600}
-.btn{height:40px;border:0;border-radius:12px;background:#1F6FEB;color:#fff;font:600 14px inherit;padding:0 18px;cursor:pointer;white-space:nowrap}
-.btn:disabled{background:#262B35;color:#9AA3B2;cursor:default}.alt{background:#262B35;color:#F2F4F7}
-.card{background:#1A1D24;border-radius:16px;padding:16px;margin-bottom:18px}
-input:not([type=checkbox]),select{background:#0F1115;color:#F2F4F7;border:1px solid #2F3643;border-radius:10px;height:38px;padding:0 10px;font:inherit;width:100%}
-input:disabled,select:disabled{opacity:.55}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6DB3FF;outline-offset:2px}
-table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;padding:6px 10px 6px 0;width:190px}td{padding:6px 10px 6px 0}
-.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-.pill{border:0;border-radius:99px;padding:8px 14px;background:#1A1D24;color:#C3CAD6;font:600 13px inherit;cursor:pointer}
-.pill.on{background:#1B2A44;color:#8CC2FF}.ghost{background:none;border:1px dashed #4A5363}
+.sb{width:220px;flex:none;background:var(--nav);border-right:1px solid var(--line);padding:24px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.sb>button{height:40px;border:0;border-radius:10px;background:none;color:var(--text2);font-weight:500;text-align:left;padding:0 14px}
+.sb>button:hover{background:var(--surface2)}.sb>.on{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.mn{flex:1;padding:32px 36px;max-width:1120px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:24px}
+#c{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.h{font-size:24px;font-weight:700;letter-spacing:-.02em}.m{color:var(--muted);font-size:13px;line-height:18px}.b{font-weight:600}
+.btn{height:36px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;padding:0 16px;white-space:nowrap}
+.btn:disabled{background:var(--surface2);color:var(--muted);cursor:default}.alt{background:var(--surface2);color:var(--text)}
+.card{background:var(--surface);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+input:not([type=checkbox]),select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;height:36px;padding:0 10px;font:inherit;width:100%;transition:border-color .2s}
+input:disabled,select:disabled{opacity:.55}input:hover,select:hover{border-color:var(--dash)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;padding:6px 10px 6px 0;width:190px}td{padding:5px 10px 5px 0}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pill{border:0;border-radius:99px;padding:7px 12px;background:var(--surface);color:var(--text2);font-weight:600}.ghost{background:none;border:1px dashed var(--dash)}
 .pr{display:grid;grid-template-columns:1.2fr 110px 1.4fr 70px;gap:8px;margin-bottom:8px;align-items:center}
-.lnk{background:none;border:0;color:#8CC2FF;cursor:pointer;font:inherit}
-.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:600;background:#12301F;color:#5BE39A}
-.dot{width:8px;height:8px;border-radius:50%;background:#3DD68C}
-.row{display:flex;gap:8px;margin-top:10px;align-items:center}
-.sub{margin:2px 0 10px}
-[data-cap]{cursor:pointer;caret-color:transparent}[data-cap]:focus{border-color:#6DB3FF;background:#14171D}
-.mn{max-width:1120px}.two{display:flex;gap:18px;align-items:flex-start}.rl{width:230px;flex:none;display:flex;flex-direction:column;gap:6px}.re{flex:1;min-width:0}
-.ri{display:flex;flex-direction:column;align-items:flex-start;gap:0;border:0;border-radius:12px;background:#1A1D24;color:#F2F4F7;font:600 14px inherit;padding:10px 12px;cursor:pointer;text-align:left}.ri.on{background:#1B2A44;color:#8CC2FF}.ri .m{font-weight:400;font-size:12px}
+.lnk{background:none;border:0;color:var(--accent-text);border-radius:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:600;background:var(--ok-bg);color:var(--ok)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dot)}
+.row{display:flex;gap:8px;margin-top:10px;align-items:center}.sub{margin:2px 0 12px}
+[data-cap]{cursor:pointer;caret-color:transparent}input[data-cap]:focus{border-color:var(--accent);background:var(--accent-soft)}
+.two{display:flex;gap:18px;align-items:flex-start}.rl{width:220px;flex:none;display:flex;flex-direction:column;gap:4px}.re{flex:1;min-width:0}
+.ri{display:flex;flex-direction:column;align-items:flex-start;border:0;border-radius:10px;background:none;font-weight:600;padding:9px 12px;text-align:left}.ri:hover{background:var(--surface2)}.ri.on{background:var(--accent-soft);color:var(--accent-text)}.ri .m{font-weight:400;font-size:12px}
 .ctl{display:grid;grid-template-columns:1.1fr 100px 1.3fr 30px 30px 62px;gap:6px;margin-bottom:8px;align-items:center}.ctl .wide{grid-column:1/4;font-weight:600}
-.ck{display:flex;align-items:center;gap:8px}.ck input{width:18px;height:18px;accent-color:#6DB3FF}
+.ck{display:flex;align-items:center;gap:8px}.ck input{width:18px;height:18px;accent-color:var(--accent)}
+@media (max-width:860px){.two{flex-direction:column}.rl,.re{width:100%}}
+.ctl{grid-template-columns:18px 1.1fr 100px 1.3fr 30px 30px 62px}.ctl .wide{grid-column:2/5}.grip{cursor:grab;color:var(--muted);user-select:none;letter-spacing:-3px}.ctl.over{outline:2px dashed var(--accent);outline-offset:2px;border-radius:10px}
+.phone{width:240px;border:1px solid var(--line);border-radius:28px;padding:16px 14px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.phone .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.phone .t{background:var(--surface);border-radius:12px;min-height:44px;padding:8px;font-size:12px;font-weight:600;display:flex;align-items:flex-end;box-shadow:var(--shadow)}.phone .big{min-height:96px;align-items:center;justify-content:center;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -53,7 +62,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 </div>
 <script>
 const $=s=>document.querySelector(s),H=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},BUILT=['present','general','media','mouse','sounds'],TYPES={button:'Button',slides:'Slide buttons',media:'Media controls',touchpad:'Touchpad',keybar:'Key bar and keyboard',sounds:'Sound grid',label:'Label',divider:'Divider'};
+const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},BUILT=['present','general','media','mouse','keyboard','sounds'],TYPES={button:'Button',slides:'Slide buttons',media:'Media controls',touchpad:'Touchpad',keybar:'Keyboard and keys',sounds:'Sound grid',label:'Label',divider:'Divider'};
 let C,info={phones:0,seen:[],online:[]},sec=0,sel='general',dirty=false;
 async function api(p,o){const r=await fetch(p,o);if(!r.ok){let m=await r.text();try{m=JSON.parse(m).error||m}catch{}throw new Error(m)}return r.json()}
 const J={'Content-Type':'application/json','X-Admin':'1'},msg=s=>{const e=$('#smsg');if(e)e.textContent=s};
@@ -64,27 +73,35 @@ const keysOf=()=>sel==='general'?C.keys:rem().keys;
 const PT=['keys','action','text','open','sound'],PL={keys:'Shortcut',action:'Action',text:'Text',open:'Open',sound:'Sound'};
 const opts=(list,v)=>list.map(([k,n])=>`<option value="${H(k)}"${k===v?' selected':''}>${H(n)}</option>`).join('');
 function ctlRow(c,i,types){const tail=`<button class="lnk" data-up="${i}" aria-label="Move up">↑</button><button class="lnk" data-down="${i}" aria-label="Move down">↓</button><button class="lnk" data-pd="${i}">Remove</button>`;
-if(c.type==='label')return `<div class="ctl"><input data-tx="${i}" value="${H(c.text||'')}" placeholder="Label text" aria-label="Label text" style="grid-column:1/4">${tail}</div>`;
-if(c.type&&c.type!=='button')return `<div class="ctl"><div class="wide">${TYPES[c.type]}</div>${tail}</div>`;
+if(c.type==='label')return `<div class="ctl" data-row="${i}"><span class="grip" draggable="true" data-grip="${i}" title="Drag to reorder" aria-hidden="true">⋮⋮</span><input data-tx="${i}" value="${H(c.text||'')}" placeholder="Label text" aria-label="Label text" style="grid-column:2/5">${tail}</div>`;
+if(c.type&&c.type!=='button')return `<div class="ctl" data-row="${i}"><span class="grip" draggable="true" data-grip="${i}" title="Drag to reorder" aria-hidden="true">⋮⋮</span><div class="wide">${TYPES[c.type]}</div>${tail}</div>`;
 const t=PT.find(x=>x in c)||'keys',v=c[t]||'';
 const val=t==='keys'?`<input data-cap readonly data-pv="${i}" value="${H(v)}" placeholder="Click, then press keys" aria-label="Shortcut">`
 :t==='action'?`<select data-pa="${i}" aria-label="Action">${opts(Object.keys(C.keys).map(k=>[k,NAMES[k]||k]),v)}</select>`
 :t==='sound'?`<select data-ps="${i}" aria-label="Sound">${opts((C.sounds||[]).map(s=>[s.id,s.name]),v)}</select>`
 :`<input data-pv="${i}" value="${H(v)}" placeholder="${t==='text'?'Text to type':'Link, file or app path'}" aria-label="${PL[t]}">`;
-return `<div class="ctl"><input data-pl="${i}" value="${H(c.label)}" placeholder="Button label" aria-label="Button label"><select data-pt="${i}" aria-label="Button type">${opts(types.map(x=>[x,PL[x]]),t)}</select>${val}${tail}</div>`}
+return `<div class="ctl" data-row="${i}"><span class="grip" draggable="true" data-grip="${i}" title="Drag to reorder" aria-hidden="true">⋮⋮</span><input data-pl="${i}" value="${H(c.label)}" placeholder="Button label" aria-label="Button label"><select data-pt="${i}" aria-label="Button type">${opts(types.map(x=>[x,PL[x]]),t)}</select>${val}${tail}</div>`}
+function preview(r){let out='',btns=[];const flush=()=>{if(btns.length){out+=`<div class="g2">${btns.join('')}</div>`;btns=[]}};
+r.controls.forEach(c=>{if(c.type==='button'){btns.push(`<div class="t">${H(c.label)}</div>`);return}flush();
+out+=c.type==='label'?`<div class="m">${H(c.text||'')}</div>`:c.type==='divider'?'<hr style="width:100%;border:0;border-top:1px solid var(--line)">':c.type==='slides'?'<div class="g2"><div class="t big">‹</div><div class="t big">›</div></div>':`<div class="t big">${TYPES[c.type]}</div>`});flush();
+if(r.global&&C.global_pad.length)out+=`<div class="m">Global</div><div class="g2">${C.global_pad.map(b=>`<div class="t">${H(b.label)}</div>`).join('')}</div>`;
+return `<div class="phone"><div class="b">${H(r.name)}</div>${out||'<div class="m">Empty</div>'}</div>`}
 function editor(){if(sel==='__global')return `<div class="card"><div class="b">Global buttons</div><div class="m sub">A strip shown under any remote that has “Show global buttons” on. These always go to the app in front.</div><div data-list="g">${C.global_pad.map((b,i)=>ctlRow(b,i,['keys','text','open','sound'])).join('')||'<div class="m" style="margin-bottom:8px">No global buttons yet.</div>'}</div><button class="btn alt" id="addg">Add global button</button></div>`;
 const r=rem(),gen=r.id==='general',k=keysOf();
 const krows=Object.keys(C.keys).map(a=>`<tr><th scope="row">${H(NAMES[a]||a)}</th><td><input data-cap readonly data-key="${H(a)}" aria-label="${H(NAMES[a]||a)}" value="${H(k[a]||'')}" placeholder="${gen?'Click, then press keys':H(C.keys[a])}"></td>${gen?`<td style="width:80px"><button class="lnk" data-delkey="${H(a)}">Remove</button></td>`:''}</tr>`).join('');
-return `<div class="card"><div class="row" style="margin:0 0 10px"><input data-rn value="${H(r.name)}" aria-label="Remote name"><button class="btn alt" id="rup" aria-label="Move remote up">↑</button><button class="btn alt" id="rdown" aria-label="Move remote down">↓</button>${BUILT.includes(r.id)?'':'<button class="btn alt" id="delr">Delete</button>'}</div>
+return `<div class="card"><div class="row" style="margin:0 0 10px"><input data-rn value="${H(r.name)}" aria-label="Remote name"><button class="btn alt" id="rup" aria-label="Move remote up">↑</button><button class="btn alt" id="rdown" aria-label="Move remote down">↓</button><button class="btn alt" id="dupr">Duplicate</button><button class="btn alt" id="expr">Export</button>${BUILT.includes(r.id)?'':'<button class="btn alt" id="delr">Delete</button>'}</div>
 <div class="m sub">Apps that activate this remote (names separated by commas). Leave empty for a remote you open yourself.</div><input data-rm value="${H(r.match.join(', '))}" placeholder="For example: obs64, obs" aria-label="Apps">
-<div class="row" style="gap:24px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-rf${r.fav?' checked':''}> Favorite (in the phone’s bottom bar, up to 4)</label><label class="ck"><input type="checkbox" data-rg${r.global?' checked':''}> Show global buttons</label></div></div>
+<div class="row" style="gap:24px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-rf${r.fav?' checked':''}> Favorite by default (each phone can change its own)</label><label class="ck"><input type="checkbox" data-rg${r.global?' checked':''}> Show global buttons</label></div></div>
 <div class="card"><div class="b">Controls</div><div class="m sub">Shown on the phone in this order.</div><div data-list="r">${r.controls.map((c,i)=>ctlRow(c,i,PT)).join('')||'<div class="m" style="margin-bottom:8px">This remote is empty.</div>'}</div>
 <div class="row"><select id="addt" aria-label="Control to add" style="max-width:240px">${opts(Object.entries(TYPES),'button')}</select><button class="btn alt" id="addc">Add control</button></div></div>
+<div class="card"><div class="b">Preview</div><div class="m sub">Roughly how this remote looks on a phone.</div><div id="pv">${preview(r)}</div></div>
 ${gen||r.match.length?`<div class="card"><div class="b">${gen?'Default shortcuts':'Shortcuts for this app'}</div><div class="m sub">${gen?'Used by the slide buttons and by “Action” buttons, unless an app remote overrides them.':'Empty fields use the default shortcut shown in gray.'}</div><table>${krows}</table>${gen?'<div class="row"><input id="newact" placeholder="New action name (for example, mute)" aria-label="New action name" style="max-width:300px"><button class="btn alt" id="addact">Add action</button></div>':''}</div>`:''}`}
 function secRemotes(){const items=C.remotes.map(r=>`<button class="ri${r.id===sel?' on':''}" data-sel="${H(r.id)}">${H(r.name)}${r.match.length?`<span class="m">${H(r.match.join(', '))}</span>`:''}</button>`).join('');
 const seen=info.seen.filter(s=>!C.remotes.some(r=>r.match.includes(s.k))).map(s=>`<button class="pill ghost" data-add="${H(s.k)}" data-n="${H(s.n)}">+ ${H(s.n)}</button>`).join('');
 return `<div class="two"><div class="rl">${items}<button class="ri${sel==='__global'?' on':''}" data-sel="__global">Global buttons</button>
 <div class="row"><input id="newr" placeholder="New remote" aria-label="New remote name"><button class="btn alt" id="addr">Add</button></div>
+<div class="row"><select id="tpl" aria-label="Template"><option value="">From a template…</option>${opts((info.templates||[]).map(x=>[x.id,x.name]),'')}</select><button class="btn alt" id="addtpl">Add</button></div>
+<label class="m" style="margin-top:8px">Import a remote file<input type="file" id="imp" accept=".json" style="height:auto;padding:6px;margin-top:4px"></label><div class="m" id="rmsg" role="status"></div>
 ${seen?`<div class="m">Add a remote for an app you’ve used</div><div class="pills">${seen}</div>`:''}</div><div class="re">${editor()}</div></div>`}
 function secDevices(){const ds=Object.entries(C.devices||{}),on=info.online||[];
 const row=(at,hide)=>C.remotes.map(r=>`<label class="ck"><input type="checkbox" ${at(r.id)}${hide.includes(r.id)?'':' checked'}>${H(r.name)}</label>`).join('');
@@ -107,14 +124,14 @@ function secUpdates(){const u=up||{},i=u.info||{};
 return `<div class="card"><div class="b">Presenter Remote ${H(u.version||'')}</div><div class="m" style="margin:4px 0 10px">${u.repo?'Updates come from github.com/'+H(u.repo)+'.':'No update source is configured.'}${u.frozen===false?' Running from source, so updates aren’t installed automatically.':''}</div>
 <div class="m" id="ust" role="status">${ustatus(u)}</div>
 <div class="row"><button class="btn alt" id="uck">Check for updates</button>${i.available||u.ready?'<button class="btn" id="uin">Install and restart</button>':''}</div>
-<label class="row" style="margin-top:14px;justify-content:flex-start;gap:10px"><input type="checkbox" id="uau" style="width:18px;height:18px;accent-color:#6DB3FF"${C.auto_update!==false?' checked':''}> Download updates automatically</label>
+<label class="row" style="margin-top:14px;justify-content:flex-start;gap:10px"><input type="checkbox" id="uau" style="width:18px;height:18px;accent-color:var(--accent-text)"${C.auto_update!==false?' checked':''}> Download updates automatically</label>
 <div class="m" style="margin-top:8px">Settings, sounds and pairing are kept during updates.</div></div>
-${i.notes?`<div class="card"><div class="b">What’s new in ${H(i.latest)}</div><pre style="white-space:pre-wrap;font:inherit;color:#C3CAD6;margin:8px 0 0">${H(i.notes.slice(0,1200))}</pre></div>`:''}`}
+${i.notes?`<div class="card"><div class="b">What’s new in ${H(i.latest)}</div><pre style="white-space:pre-wrap;font:inherit;color:var(--text2);margin:8px 0 0">${H(i.notes.slice(0,1200))}</pre></div>`:''}`}
 function secPairing(){
-return `<div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="background:#fff;color:#0F1115;border-radius:12px;padding:10px;width:180px;height:180px;font-size:12px"><img src="/admin/qr.svg" alt="QR code containing the pairing link" width="160" height="160" onerror="this.replaceWith('The QR code is unavailable. Use the link instead.')"></div><div style="flex:1;min-width:260px"><div class="b">Pairing link</div><div class="m" style="margin-top:2px">Scan the QR code with the phone’s camera, or open this link in its browser. A new device needs your approval here before it can connect.</div><input readonly id="lk" value="${H(info.url||'')}" aria-label="Pairing link" style="margin:10px 0"><div class="row" style="margin:0"><button class="btn" id="cp">Copy link</button><button class="btn alt" id="nt">Generate new link</button></div><div class="m" style="margin-top:10px">Generating a new link stops the old QR code and link from working. Devices that are already paired stay connected; remove one under Devices to sign it out.</div></div></div>
+return `<div class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="background:#fff;color:#111;border-radius:12px;padding:10px;width:180px;height:180px;font-size:12px"><img src="/admin/qr.svg" alt="QR code containing the pairing link" width="160" height="160" onerror="this.replaceWith('The QR code is unavailable. Use the link instead.')"></div><div style="flex:1;min-width:260px"><div class="b">Pairing link</div><div class="m" style="margin-top:2px">Scan the QR code with the phone’s camera, or open this link in its browser. A new device needs your approval here before it can connect.</div><input readonly id="lk" value="${H(info.url||'')}" aria-label="Pairing link" style="margin:10px 0"><div class="row" style="margin:0"><button class="btn" id="cp">Copy link</button><button class="btn alt" id="nt">Generate new link</button></div><div class="m" style="margin-top:10px">Generating a new link stops the old QR code and link from working. Devices that are already paired stay connected; remove one under Devices to sign it out.</div></div></div>
 ${info.url_local?`<div class="card"><div class="b">Stable link</div><div class="m sub">This name keeps working if your computer’s IP address changes, so it suits bookmarks. iPhone, iPad and most computers can open it; some Android phones can’t.</div><input readonly value="${H(info.url_local)}" aria-label="Stable pairing link"><div class="row"><button class="btn alt" id="cp2">Copy stable link</button></div></div>`:''}
 <div class="card"><div class="b">Security</div>
-<label class="row" style="margin:10px 0 0;justify-content:flex-start;gap:10px"><input type="checkbox" id="req" style="width:18px;height:18px;accent-color:#6DB3FF"${C.require_approval!==false?' checked':''}> Ask me to approve new devices</label>
+<label class="row" style="margin:10px 0 0;justify-content:flex-start;gap:10px"><input type="checkbox" id="req" style="width:18px;height:18px;accent-color:var(--accent-text)"${C.require_approval!==false?' checked':''}> Ask me to approve new devices</label>
 <div class="m" style="margin:4px 0 14px 28px">Recommended. A new device waits until you choose Approve in this window.</div>
 <div class="b" style="font-size:13px">Pairing PIN (optional)</div><div class="m sub">If set, a new device must also enter this PIN. Use 4 to 8 digits.</div>
 <input data-pin value="${H(C.pin||'')}" inputmode="numeric" maxlength="8" placeholder="No PIN" aria-label="Pairing PIN" style="max-width:200px"></div>`}
@@ -124,11 +141,21 @@ else if(t.dataset.pid!==undefined){try{await api('/admin/pair/decide',{method:'P
 try{const d=await api('/admin/data');info.access=d.access;info.pending=d.pending;info.online=d.online;info.phones=d.phones}catch(er){}
 stat();if(sec===1)draw()});
 const TI=['Remotes','Devices','Soundboard','Pairing','Updates'],SU=['Each remote is a screen on the phone. App remotes open automatically when their app is in front.','Rename devices and choose which remotes each one shows. Removing a device signs it out.','Add sounds that any paired phone can play through this computer.','Connect a phone or tablet on the same Wi-Fi network.','Keep Presenter Remote current. Your settings and sounds are preserved.'];
-function axBanner(){return info.access===false?`<div class="card" style="border:1px solid #6B4E16;background:#2A2110"><div class="b">Allow Presenter Remote to control this Mac</div><div class="m sub">Until you do, phones can’t press keys or move the mouse.</div><ol class="m" style="margin:0 0 12px;padding-left:18px"><li>Click Open System Settings.</li><li>Turn on Presenter Remote under Accessibility. If it is already on, or you just installed an update, select it, click − to remove it, then add it again with +.</li><li>Click Check again. If keys still don’t arrive, quit and reopen Presenter Remote.</li></ol><div class="row" style="margin:0"><button class="btn" id="axo">Open System Settings</button><button class="btn alt" id="axc">Check again</button></div></div>`:''}
-function pendBanner(){return (info.pending||[]).map(p=>`<div class="card" style="border:1px solid #1F4F9A;background:#10233F"><div class="b">${H(p.name)} wants to connect</div><div class="m sub">Approve only if you started this on your own phone or tablet. Network address: ${H(p.ip)}.</div><div class="row" style="margin:0"><button class="btn" data-pid="${H(p.id)}" data-ok="1">Approve</button><button class="btn alt" data-pid="${H(p.id)}" data-ok="0">Deny</button></div></div>`).join('')}
+function axBanner(){return info.access===false?`<div class="card" style="border:1px solid var(--warn);background:var(--warn-bg)"><div class="b">Allow Presenter Remote to control this Mac</div><div class="m sub">Until you do, phones can’t press keys or move the mouse.</div><ol class="m" style="margin:0 0 12px;padding-left:18px"><li>Click Open System Settings.</li><li>Turn on Presenter Remote under Accessibility. If it is already on, or you just installed an update, select it, click − to remove it, then add it again with +.</li><li>Click Check again. If keys still don’t arrive, quit and reopen Presenter Remote.</li></ol><div class="row" style="margin:0"><button class="btn" id="axo">Open System Settings</button><button class="btn alt" id="axc">Check again</button></div></div>`:''}
+function pendBanner(){return (info.pending||[]).map(p=>`<div class="card" style="border:1px solid var(--accent);background:var(--accent-soft)"><div class="b">${H(p.name)} wants to connect</div><div class="m sub">Approve only if you started this on your own phone or tablet. Network address: ${H(p.ip)}.</div><div class="row" style="margin:0"><button class="btn" data-pid="${H(p.id)}" data-ok="1">Approve</button><button class="btn alt" data-pid="${H(p.id)}" data-ok="0">Deny</button></div></div>`).join('')}
 function stat(){$('#axb').innerHTML=pendBanner()+axBanner();const n=info.phones||0;$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${n} device${n===1?'':'s'} connected<br>Front app: ${info.app?H(info.app):'unknown'}`}
 function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secRemotes,secDevices,secSounds,secPairing,secUpdates][sec]();stat()}
 function addRemote(name,match){const id='r'+Date.now().toString(36);C.remotes.push({id,name,match,keys:{},fav:false,global:true,controls:[]});sel=id;mark();draw()}
+const newId=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const rmsg=s=>{const e=$('#rmsg');if(e)e.textContent=s};
+function insert(r){const x={...clone(r),id:newId(),fav:false};C.remotes.push(x);sel=x.id;mark();draw()}
+function importRemote(text){let r;try{const f=JSON.parse(text);if(!f.presenter_remote)throw 0;r=f.remote;if(!r||!Array.isArray(r.controls))throw 0}catch{rmsg('That isn’t a Presenter Remote file.');return}
+let dropped=0;const safe=c=>{if(!c||!TYPES[c.type])return false;if(c.type!=='button')return true;const bad='sound' in c||('open' in c&&!/^https?:\/\//i.test(c.open));if(bad)dropped++;return !bad};
+const x={name:String(r.name||'Imported').slice(0,30),match:(r.match||[]).map(String),keys:r.keys||{},global:!!r.global,controls:r.controls.filter(safe)};
+const lines=x.controls.filter(c=>c.type==='button').map(c=>{const k=PT.find(p=>p in c)||'keys';return `• ${c.label}: ${PL[k]} ${c[k]}`}).concat(Object.entries(x.keys).map(([a,v])=>`• ${NAMES[a]||a}: ${v}`));
+if(!confirm(`Import “${x.name}”? Its buttons can press keys and type on this computer, so only import files you trust.\n\n${lines.slice(0,20).join('\n')}${lines.length>20?`\n…and ${lines.length-20} more`:''}${dropped?`\n\n${dropped} button(s) that open files or play sounds were left out.`:''}`))return;
+insert(x);rmsg('Imported. Check it, then save.')}
 const move=(l,i,d)=>{const j=i+d;if(j>=0&&j<l.length){[l[i],l[j]]=[l[j],l[i]];mark()}};
 async function load(){info=await api('/admin/data');C=info.cfg;C.global_pad=C.global_pad||[];if(sel!=='__global'&&!rem())sel='general';draw()}
 const c=$('#c');
@@ -145,6 +172,9 @@ else if(d.pin!==undefined){C.pin=t.value.replace(/\D/g,'').slice(0,8);t.value=C.
 else return;mark()});
 c.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
 if(d.sel!==undefined)sel=d.sel;
+else if(t.id==='addtpl'){const x=(info.templates||[]).find(y=>y.id===$('#tpl').value);if(!x)return;if(C.remotes.some(r=>r.match.some(m=>x.match.includes(m)))&&!confirm('You already have a remote for this app. Add another?'))return;insert(x);return}
+else if(t.id==='dupr'){insert({...rem(),name:(rem().name+' copy').slice(0,30),match:[]});return}
+else if(t.id==='expr'){try{const x=await api('/admin/export',{method:'POST',headers:J,body:JSON.stringify({remote:rem()})});rmsg('Saved to '+x.path)}catch(er){rmsg(er.message)}return}
 else if(d.add!==undefined){addRemote(d.n||d.add,[d.add]);return}
 else if(t.id==='addr'){const n=$('#newr').value.trim();if(n)addRemote(n,[]);return}
 else if(t.id==='delr'){if(!confirm('Delete this remote?'))return;C.remotes=C.remotes.filter(r=>r.id!==sel);sel='general';mark()}
@@ -169,7 +199,8 @@ else if(t.id==='nt'){if(!confirm('The old QR code and link will stop working. De
 else return;
 draw()});
 c.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
-if(d.pt!==undefined){const b=listOf(t)[d.pt];PT.forEach(x=>delete b[x]);b[t.value]=t.value==='action'?(Object.keys(C.keys)[0]||''):t.value==='sound'?((C.sounds||[])[0]||{id:''}).id:'';mark();draw()}
+if(t.id==='imp'){if(t.files[0]){const f=t.files[0];if(f.size>200000)rmsg('That file is too large.');else importRemote(await f.text())}}
+else if(d.pt!==undefined){const b=listOf(t)[d.pt];PT.forEach(x=>delete b[x]);b[t.value]=t.value==='action'?(Object.keys(C.keys)[0]||''):t.value==='sound'?((C.sounds||[])[0]||{id:''}).id:'';mark();draw()}
 else if(d.ps!==undefined){listOf(t)[d.ps].sound=t.value;mark()}
 else if(d.rf!==undefined){rem().fav=t.checked;mark()}
 else if(d.rg!==undefined){rem().global=t.checked;mark()}
@@ -192,6 +223,13 @@ t.value=[...mods,...(k&&!isMod?[k]:[])].join('+');
 if(k&&!isMod){t.dispatchEvent(new Event('input',{bubbles:true}));t.blur()}});
 c.addEventListener('focusin',e=>{const t=e.target;if(t.dataset.cap!==undefined){t.dataset.ph=t.placeholder;t.placeholder='Press the keys…'}});
 c.addEventListener('focusout',e=>{const t=e.target;if(t.dataset.cap!==undefined){t.placeholder=t.dataset.ph||'';t.value=stored(t)}});
+let drag=null;
+const rowOf=e=>e.target.closest&&e.target.closest('[data-row]');
+c.addEventListener('dragstart',e=>{const g=e.target.closest&&e.target.closest('[data-grip]');if(!g)return;drag={list:listOf(g),from:+g.dataset.grip};e.dataTransfer.setData('text/plain',g.dataset.grip);e.dataTransfer.effectAllowed='move'});
+c.addEventListener('dragover',e=>{const r=rowOf(e);if(drag&&r&&listOf(r)===drag.list){e.preventDefault();c.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));r.classList.add('over')}});
+c.addEventListener('drop',e=>{const r=rowOf(e);if(!drag||!r||listOf(r)!==drag.list)return;e.preventDefault();const[x]=drag.list.splice(drag.from,1);drag.list.splice(+r.dataset.row,0,x);drag=null;mark();draw()});
+c.addEventListener('dragend',()=>{drag=null;c.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+c.addEventListener('input',()=>{const p=$('#pv');if(p&&sec===0&&sel!=='__global'&&rem())p.innerHTML=preview(rem())});
 document.querySelector('.sb').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){sec=+b.dataset.s;draw();if(sec===4)loadUp().then(draw)}});
 $('#save').onclick=async()=>{try{await api('/admin/config',{method:'POST',headers:J,body:JSON.stringify(C)});dirty=false;await load();$('#save').disabled=true;$('#save').textContent='Saved'}catch(e){alert('Couldn’t save your changes: '+e.message)}};
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});

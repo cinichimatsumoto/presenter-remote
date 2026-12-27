@@ -3,76 +3,81 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0F1115">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F6F8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1014">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Presenter Remote">
 <title>Presenter Remote</title>
 <style>
+:root{color-scheme:light dark;--bg:#F5F6F8;--surface:#FFFFFF;--surface2:#ECEEF2;--nav:#FFFFFF;--line:#E3E6EC;--dash:#B6BDC9;--text:#14171D;--text2:#3B424F;--muted:#5F6877;--accent:#1F6FEB;--accent-text:#0B5FD8;--accent-soft:#E3EEFD;--ok-bg:#DDF5E8;--ok:#0F6B3B;--warn-bg:#FFF1CC;--warn:#7A5200;--bad-bg:#FDE3E1;--bad:#B3261E;--dot:#1FA463;--shadow:0 1px 2px rgba(20,23,29,.06),0 2px 10px rgba(20,23,29,.04)}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1014;--surface:#181B21;--surface2:#23272F;--nav:#121419;--line:#252A33;--dash:#4A5363;--text:#F2F4F7;--text2:#C3CAD6;--muted:#9AA3B2;--accent-text:#7DB8FF;--accent-soft:#1B2A44;--ok-bg:#12301F;--ok:#5BE39A;--warn-bg:#3A2E10;--warn:#FFC857;--bad-bg:#3A1515;--bad:#FF9A9A;--dot:#3DD68C;--shadow:none}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;background:#0F1115;color:#F2F4F7;font:400 15px Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-button{font:inherit;color:inherit;cursor:pointer}
+button{font:inherit;color:inherit;cursor:pointer;transition:transform .12s ease,background-color .2s,color .2s,filter .12s}
+button:active:not(:disabled){transform:scale(.95);filter:brightness(.94)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:400 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 [hidden]{display:none!important}
-#app{height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(24px,env(safe-area-inset-top)) 18px 0}
-header{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
-header>div:first-child{min-width:0}#hn,#ap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app{height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(20px,env(safe-area-inset-top)) 18px 0;max-width:640px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px}
+header>div:first-child{min-width:0}#hn{font-size:24px;font-weight:700;letter-spacing:-.02em}#hn,#ap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hr{display:flex;gap:8px;align-items:center;flex:none}
-#v{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding-bottom:14px;overflow-y:auto}
-.b{font-weight:600}.m{color:#9AA3B2;font-size:12px;line-height:16px}
-.sec{color:#9AA3B2;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
-.sep{display:flex;align-items:center;gap:12px;color:#9AA3B2;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin:4px 0}
-.sep:before,.sep:after{content:"";flex:1;height:1px;background:#2F3643}
-.card{background:#1A1D24;border-radius:16px;padding:16px;border:0}
+#v{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding-bottom:12px;overflow-y:auto}
+#v.enter{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.b{font-weight:600}.m{color:var(--muted);font-size:12px;line-height:16px}
+.sec{color:var(--muted);font-size:13px;font-weight:600;flex:none}
+.sep{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;font-weight:600;flex:none}.sep:before,.sep:after{content:"";flex:1;height:1px;background:var(--line)}
+.card{background:var(--surface);border-radius:18px;padding:16px;border:0;box-shadow:var(--shadow)}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap}
-.ok{background:#12301F;color:#5BE39A}.wait{background:#3A2E10;color:#FFC857}.bad{background:#3A1515;color:#FF9A9A}
-.dot{width:8px;height:8px;border-radius:50%;background:#3DD68C}
-nav{display:flex;margin:auto -18px 0;background:#14171D;border-top:1px solid #262B35;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;height:68px;background:none;border:0;color:#9AA3B2;font-size:12px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-nav .on{color:#6DB3FF}
-.pr{flex:1;display:flex;gap:12px;align-items:center}
-.pr button{flex:1;height:min(62vh,420px);border-radius:28px;border:1px solid #2F3643;background:#1A1D24;display:flex;align-items:center;justify-content:center}
-.pr .nx{background:#1F6FEB;border:0;color:#fff}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.g button{height:96px;text-align:left;display:flex;align-items:flex-end;font-weight:600}
-.mid{flex:1;display:flex;align-items:center;justify-content:center;gap:20px}
-.rb{border-radius:50%;border:0;background:#1A1D24;display:flex;align-items:center;justify-content:center}
-.r3{display:flex;gap:12px;align-items:center;margin-top:12px}
-.r3 button{height:52px;border:0;border-radius:14px;background:#262B35;display:flex;align-items:center;justify-content:center}.r3 input{flex:1}
-.tp{flex:1;min-height:160px;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #2F3643;text-align:center}
+.ok{padding:6px}.wait{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dot)}
+nav{display:flex;margin:auto -18px 0;background:var(--nav);border-top:1px solid var(--line);padding:4px 8px env(safe-area-inset-bottom)}
+nav button{flex:1;min-width:0;height:60px;background:none;border:0;color:var(--muted);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav button svg{padding:3px 12px;width:46px;height:28px;border-radius:99px;transition:background-color .25s}
+nav .on{color:var(--accent-text)}nav .on svg{background:var(--accent-soft)}
+.pr{flex:1;display:flex;gap:12px;align-items:center;min-height:200px}
+.pr button{flex:1;height:min(58vh,440px);border-radius:28px;border:0;background:var(--surface);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
+.pr .nx{background:var(--accent);color:#fff}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+.g button{min-height:88px;text-align:left;display:flex;align-items:flex-end;font-weight:600}
+.g button.tile{min-height:92px;flex-direction:column;justify-content:space-between;align-items:flex-start}.tile svg{color:var(--accent-text)}
+.mid{flex:1;display:flex;align-items:center;justify-content:center;gap:24px;min-height:120px}
+.rb{border-radius:50%;border:0;background:var(--surface);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
+.r3{display:flex;gap:12px;align-items:center;margin-top:12px}.r3 button{height:44px;border:0;border-radius:12px;background:var(--surface2)}.r3 input{flex:1}
+.tp{flex:1;min-height:240px;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border-radius:28px}
+.tp:active{background:var(--surface2)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.kb{display:flex;flex-direction:column;gap:6px}
-.k5,.k6{display:grid;gap:6px}.k5{grid-template-columns:1.7fr repeat(4,1fr)}.k6{grid-template-columns:repeat(6,1fr)}
-.kb button{height:38px;border:0;border-radius:10px;background:#1A1D24;font-size:13px;font-weight:600;padding:0 4px;white-space:nowrap}
-.kb button.on{background:#1B2A44;color:#8CC2FF}.kb #kbd{background:#1F6FEB;color:#fff}
-.scs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.scs button{flex:none;padding:0 12px}
-input[type=range]{width:100%;accent-color:#6DB3FF;height:32px;margin:0}
-input[type=checkbox]{width:44px;height:24px;accent-color:#6DB3FF;flex:none}
-.hb{width:44px;height:44px;border-radius:12px;border:0;background:#1A1D24;display:flex;align-items:center;justify-content:center;flex:none}
-.hb.on{background:#1B2A44;color:#8CC2FF}
-.mb{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:5}
-#mn{position:fixed;top:0;right:0;bottom:0;width:min(88vw,360px);background:#14171D;z-index:6;padding:max(24px,env(safe-area-inset-top)) 18px 24px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
-.list{padding:6px}.opt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:none;text-align:left}
-.opt.on{background:#1B2A44;color:#8CC2FF;font-weight:600}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:#262B35;color:#F2F4F7;padding:10px 16px;border-radius:12px;font-size:13px;z-index:7;max-width:90vw;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.type{flex:1;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:17px}
+.kb{display:flex;flex-direction:column;gap:8px;flex:none}.k4,.k6,.scs{display:grid;gap:8px}.k4,.scs{grid-template-columns:repeat(4,1fr)}.k6{grid-template-columns:repeat(6,1fr)}
+.kb button{height:46px;border:0;border-radius:12px;background:var(--surface);box-shadow:var(--shadow);font-size:13px;font-weight:600;padding:0 2px;white-space:nowrap}
+.kb button.on{background:var(--accent);color:#fff}
+input[type=range]{width:100%;accent-color:var(--accent);height:32px;margin:0}
+input[type=checkbox]{width:44px;height:24px;accent-color:var(--accent);flex:none}
+.hb{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;flex:none}
+.hb.on{background:var(--accent);color:#fff}
+.list{padding:6px;flex:none}.opt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:none;text-align:left}
+.opt.on{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
 .hrow{display:flex;gap:6px;align-items:center}.hrow .opt{flex:1}
-.rm{width:44px;height:44px;border:0;border-radius:12px;background:none;color:#9AA3B2;display:flex;align-items:center;justify-content:center;flex:none}
-.in{width:100%;height:44px;border-radius:12px;border:1px solid #2F3643;background:#0F1115;color:#F2F4F7;padding:0 12px;font:inherit;user-select:text;-webkit-user-select:text}
-.g{flex:none}.g button.tile{height:104px;flex-direction:column;justify-content:space-between;align-items:flex-start}
-.dv{height:1px;background:#2F3643;flex:none}.sug{border:0;border-radius:12px;background:#1B2A44;color:#8CC2FF;min-height:40px;font-weight:600;width:100%;flex:none}#sg:empty{display:none}
+.rm{width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;flex:none}.rm.on{color:var(--accent-text)}.rm:disabled{opacity:.3}
+.erow{display:flex;align-items:center;gap:2px;min-height:48px;padding-left:10px}.erow span{flex:1;font-weight:600}
+.lnk{border:0;background:none;color:var(--accent-text);font-weight:600;min-height:44px;padding:0 8px}
+.in{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 12px;font:inherit;user-select:text;-webkit-user-select:text}
+.dv{height:1px;background:var(--line);flex:none}.sug{border:0;border-radius:14px;background:var(--accent-soft);color:var(--accent-text);min-height:44px;font-weight:600;width:100%;flex:none}#sg:empty{display:none}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--text);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:13px;z-index:7;max-width:90vw;text-align:center;animation:in .2s ease-out}
 </style>
 </head>
 <body>
 <div id="app">
 <header>
-<div><div class="b" id="hn" style="font-size:17px">Presenter Remote</div><div class="m" id="ap"></div></div>
-<div class="hr"><span class="chip wait" id="st">Connecting…</span><button class="hb" id="lkb" aria-label="Lock to the front app" aria-pressed="false"></button><button class="hb" id="hm" aria-label="Settings" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+<div><div id="hn">Presenter Remote</div><div class="m" id="ap"></div></div>
+<div class="hr"><span class="chip wait" id="st">Connecting…</span><button class="hb" id="lkb" aria-label="Lock to the front app" aria-pressed="false"></button></div>
 </header>
 <main id="v"></main>
 <nav id="n" aria-label="Sections"></nav>
 </div>
-<div class="mb" id="mb" hidden></div>
-<aside id="mn" role="dialog" aria-modal="true" aria-label="Settings" hidden></aside>
 <div id="ts" class="toast" role="status" aria-live="polite" hidden></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -82,7 +87,8 @@ const P={play:'<path d="M6 4l14 8-14 8z"/>',pad:'<rect x="3" y="3" width="7" hei
 media:'<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',mouse:'<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
 l:'<path d="M15 5l-7 7 7 7"/>',r:'<path d="M9 5l7 7-7 7"/>',pv:'<path d="M5 5v14M7 12l10-7v14z"/>',nx:'<path d="M19 5v14M17 12L7 5v14z"/>',mi:'<path d="M5 12h14"/>',pl:'<path d="M12 5v14M5 12h14"/>',
 snd:'<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/>',pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
-lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.5-1.4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',check:'<path d="M5 12l5 5 9-10"/>'};
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',kbd:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+star:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/>',up:'<path d="M6 15l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.5-1.4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',check:'<path d="M5 12l5 5 9-10"/>'};
 const GRID='<circle cx="5" cy="6" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="18" r="1.5"/><path d="M10 6h10M10 12h10M10 18h10"/>';
 let hosts=[];try{hosts=JSON.parse(localStorage.getItem('hosts')||'[]')}catch{}
 const saveHosts=()=>localStorage.setItem('hosts',JSON.stringify(hosts));
@@ -107,21 +113,23 @@ if(b.dataset.k==='playpause'){if(mp)mp.playing=!mp.playing;media();setTimeout(()
 if(b.dataset.k==='mute'&&vo){vo.m=!vo.m;media()}};
 function status(){const c=$('#st'),S={wait:['Awaiting approval','wait'],pin:['PIN needed','wait'],badpin:['PIN needed','wait'],denied:['Not approved','bad'],blocked:['Blocked','bad'],out:['Signed out','bad'],none:['Not paired','bad']},pr=pairing&&S[pairing];
 c.className='chip '+(pr?pr[1]:st==='ok'?'ok':'wait');
-c.innerHTML=pr?pr[0]:st==='ok'?'<span class="dot"></span>Connected':(everOk?'Reconnecting…':'Connecting…');
-$('#ap').textContent=!pr&&st==='ok'?(lk?'Locked to '+nm(lk):fapp?'Following '+nm(fapp):''):'';
+c.setAttribute('aria-label',pr?pr[0]:st==='ok'?'Connected':'Connecting');
+c.innerHTML=pr?pr[0]:st==='ok'?'<span class="dot"></span>':(everOk?'Reconnecting…':'Connecting…');
+const rm=L&&L.remotes.find(r=>r.id===cur);$('#hn').textContent=cur==='__settings'?'Settings':cur==='__home'?'All':rm?rm.name:'Presenter Remote';
+$('#ap').textContent=!pr&&st==='ok'&&L?(lk?'Locked to '+nm(lk):fapp?L.host+' · '+nm(fapp):L.host):'';
 const b=$('#lkb');b.innerHTML=ic(lk?P.lock:P.unlock);b.classList.toggle('on',!!lk);b.setAttribute('aria-pressed',lk?'true':'false');b.setAttribute('aria-label',lk?'Unlock '+nm(lk):'Lock to the front app')}
-function setLock(a){lk=a;localStorage.lock=a;lkAt=Date.now();send({a:'lock',app:a,sw});status();if(!$('#mn').hidden)drawMenu()}
+function setLock(a){lk=a;localStorage.lock=a;lkAt=Date.now();send({a:'lock',app:a,sw});status();if(cur==='__settings')drawMenu()}
 $('#lkb').onclick=()=>{if(lk)setLock('');else if(fapp)setLock(fapp);else toast('No app detected yet. Bring an app to the front on your computer first.')};
 const grid=(arr,a)=>`<div class="g">${arr.map((l,i)=>`<button class="card" data-a="${a}" data-i="${i}">${esc(l)}</button>`).join('')}</div>`;
-const iconFor=r=>{const k=r.controls.map(c=>c.type);return k.includes('slides')?P.play:k.includes('media')?P.media:k.includes('touchpad')?P.mouse:k.includes('sounds')?P.snd:P.pad};
+const iconFor=r=>{if(r.id==='keyboard')return P.kbd;const k=r.controls.map(c=>c.type);return k.includes('slides')?P.play:k.includes('media')?P.media:k.includes('touchpad')?P.mouse:k.includes('keybar')?P.kbd:k.includes('sounds')?P.snd:P.pad};
 function block(type,r){const id=esc(r.id);return{
 slides:`<div class="pr"><button data-a="prev" data-r="${id}" aria-label="Previous slide">${ic(P.l,88)}</button><button class="nx" data-a="next" data-r="${id}" aria-label="Next slide">${ic(P.r,88)}</button></div>`,
 media:`<div class="card"><div class="b" id="nw" style="min-height:20px"></div><input type="range" id="tl" min="0" max="0" step="1" value="0" aria-label="Playback position" style="margin-top:8px"><div class="row m"><span id="te">0:00</span><span id="td">0:00</span></div></div>
-<div class="mid"><button class="rb" style="width:80px;height:80px" data-a="media" data-k="prev" aria-label="Previous track">${ic(P.pv,32)}</button><button class="rb" id="pp" style="width:112px;height:112px;background:#1F6FEB;color:#fff" data-a="media" data-k="playpause" aria-label="Play or pause"></button><button class="rb" style="width:80px;height:80px" data-a="media" data-k="next" aria-label="Next track">${ic(P.nx,32)}</button></div>
+<div class="mid"><button class="rb" style="width:80px;height:80px" data-a="media" data-k="prev" aria-label="Previous track">${ic(P.pv,32)}</button><button class="rb" id="pp" style="width:112px;height:112px;background:var(--accent);color:#fff" data-a="media" data-k="playpause" aria-label="Play or pause"></button><button class="rb" style="width:80px;height:80px" data-a="media" data-k="next" aria-label="Next track">${ic(P.nx,32)}</button></div>
 <div class="card"><div class="row"><span class="b">Volume</span><span class="m" id="vl"></span></div><div class="r3"><button id="mu" style="width:96px" data-a="media" data-k="mute"></button><input type="range" id="vs" min="0" max="100" step="1" aria-label="Volume"></div></div>`,
-touchpad:`<div id="tp" class="card tp"><div style="color:#6DB3FF">${ic(P.mouse,40)}</div><div class="b">Trackpad</div><div class="m" style="padding:0 16px">Tap to click · Two-finger tap to right-click<br>Two fingers to scroll · Tap, hold and drag to drag</div></div>`,
-keybar:`<div class="kb">
-<div class="k5"><button id="kbd">Keyboard</button>${[['ctrl','Ctrl','Control'],['alt',isMac()?'Opt':'Alt',isMac()?'Option':'Alt'],['shift','Shift','Shift'],['cmd',isMac()?'Cmd':'Win',isMac()?'Command':'Windows key']].map(([m,l,n])=>`<button data-m="${m}" aria-pressed="false" aria-label="${n}, applies to the next key">${l}</button>`).join('')}</div>
+touchpad:`<div id="tp" class="card tp"><div style="color:var(--accent-text)">${ic(P.mouse,40)}</div><div class="b">Trackpad</div><div class="m" style="padding:0 16px">Tap to click · Two-finger tap to right-click<br>Two fingers to scroll · Tap, hold and drag to drag</div></div>`,
+keybar:`<button class="card type" id="kbd">Tap to type<span class="m">Uses your phone’s keyboard</span></button><div class="kb">
+<div class="k4">${[['ctrl','Ctrl','Control'],['alt',isMac()?'Opt':'Alt',isMac()?'Option':'Alt'],['shift','Shift','Shift'],['cmd',isMac()?'Cmd':'Win',isMac()?'Command':'Windows key']].map(([m,l,n])=>`<button data-m="${m}" aria-pressed="false" aria-label="${n}, applies to the next key">${l}</button>`).join('')}</div>
 <div class="k6">${[['esc','Esc','Escape'],['tab','Tab','Tab'],['left','←','Left arrow'],['up','↑','Up arrow'],['down','↓','Down arrow'],['right','→','Right arrow'],['delete','Del','Delete'],['home','Home','Home'],['end','End','End'],['page_up','PgUp','Page up'],['page_down','PgDn','Page down'],['f5','F5','F5']].map(([k,l,n])=>`<button data-hk="${k}" aria-label="${n}">${l}</button>`).join('')}</div>
 <div class="scs">${[['copy','Copy'],['paste','Paste'],['cut','Cut'],['undo','Undo'],['all','Select all'],['save','Save'],['find','Find'],['switch','Switch app']].map(([k,l])=>`<button data-sc="${k}">${l}</button>`).join('')}</div></div><textarea id="ki" aria-label="Keyboard input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0"></textarea>`,
 sounds:(L.sounds&&L.sounds.length?grid(L.sounds.map(s=>s.name),'sound').replace(/data-i="(\d+)"/g,(_,i)=>`data-id="${esc(L.sounds[i].id)}"`):'<p class="m">No sounds yet. Add sounds in Presenter Remote on your computer.</p>')+`<button class="card b" data-a="sstop" style="flex:none;margin-top:auto">Stop all</button>`}[type]||''}
@@ -145,13 +153,41 @@ tl.oninput=()=>{dg.tl=1;$('#te').textContent=ft(+tl.value)};
 tl.onchange=()=>{send({a:'seek',pos:+tl.value});if(mp)mp.pos=+tl.value;setTimeout(()=>dg.tl=0,1200)};
 vs.oninput=()=>{dg.vs=1;$('#vl').textContent=vs.value+'%';if(Date.now()-lt>80){lt=Date.now();send({a:'vol',v:+vs.value})}};
 vs.onchange=()=>{send({a:'vol',v:+vs.value});if(vo){vo.v=+vs.value;vo.m=false}setTimeout(()=>dg.vs=0,1200)}}
-function render(){if(!L)return;const rs=L.remotes,has=id=>rs.some(r=>r.id===id);
+const stored=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+let favs=stored('favs'),order=stored('order')||[],editing=false,shownCur='';
+const keep=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const INPUT=['mouse','keyboard'];let back='';
+const inputs=()=>L?INPUT.map(id=>L.remotes.find(r=>r.id===id)).filter(Boolean):[];
+const lastInput=()=>{const l=inputs().map(r=>r.id),s=localStorage.getItem('input');return l.includes(s)?s:l[0]||'__home'};
+// what the All list and the bottom bar show: Mouse and Keyboard are one "Basic Input" entry
+function entries(){const out=[];L.remotes.forEach(r=>{if(!INPUT.includes(r.id))out.push(r);else if(!out.some(x=>x.id==='__input'))out.push({id:'__input',name:'Basic Input',cat:'Input',fav:inputs().some(x=>x.fav),controls:[{type:'touchpad'}]})});return out}
+const byId=id=>entries().find(r=>r.id===id);
+const favIds=()=>[...new Set((favs||entries().filter(r=>r.fav).map(r=>r.id)).map(id=>INPUT.includes(id)?'__input':id))].filter(byId);
+const rank=id=>{const i=order.indexOf(id);return i<0?1000+entries().findIndex(r=>r.id===id):i};
+const ordered=()=>entries().sort((a,b)=>rank(a.id)-rank(b.id));
+function drawNav(){const item=(go,name,icon,on)=>`<button data-go="${esc(go)}"${on?' class="on" aria-current="page"':''}>${ic(icon)}<span>${esc(name)}</span></button>`;
+if(INPUT.includes(cur)){$('#n').innerHTML=item('__back','Back',P.l)+inputs().map(r=>item(r.id,r.name,iconFor(r),r.id===cur)).join('');return}
+const pins=L?favIds().slice(0,3).map(byId):[];
+$('#n').innerHTML=pins.map(r=>item(r.id,r.name,iconFor(r),r.id===cur)).join('')+item('__home',L?'All':'Connect',GRID,cur==='__home')+item('__settings','Settings',P.gear,cur==='__settings')}
+function allHTML(){const f=favIds();
+const tiles=l=>`<div class="g">${l.map(x=>`<button class="card tile" data-go="${esc(x.id)}">${ic(iconFor(x),26)}<span>${esc(x.name)}</span></button>`).join('')}</div>`;
+const rows=(sec,l)=>`<div class="card list">${l.map((x,i)=>`<div class="erow"><span>${esc(x.name)}</span><button class="rm${f.includes(x.id)?' on':''}" data-fav="${esc(x.id)}" aria-pressed="${f.includes(x.id)}" aria-label="Favorite ${esc(x.name)}">${ic(P.star,20)}</button><button class="rm" data-mv="${esc(sec+'|'+x.id+'|-1')}" aria-label="Move ${esc(x.name)} up"${i?'':' disabled'}>${ic(P.up,20)}</button><button class="rm" data-mv="${esc(sec+'|'+x.id+'|1')}" aria-label="Move ${esc(x.name)} down"${i<l.length-1?'':' disabled'}>${ic(P.down,20)}</button></div>`).join('')}</div>`;
+const groups=[['Favorites',f.map(byId)],[f.length?'More':'',ordered().filter(r=>!f.includes(r.id))]].filter(g=>g[1].length);
+return `<div class="row"><span class="m">${editing?'The first 3 favorites appear in the bottom bar.':''}</span><button class="lnk" data-edit>${editing?'Done':'Edit'}</button></div>`+groups.map(([n,l])=>(n?`<div class="sec">${n}</div>`:'')+(editing?rows(n,l):tiles(l))).join('')}
+function toggleFav(id){const f=favIds();favs=f.includes(id)?f.filter(x=>x!==id):[...f,id];keep('favs',favs);render()}
+function move(sec,id,d){if(sec==='Favorites'){const f=favIds(),i=f.indexOf(id),j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];favs=f;keep('favs',f)}
+else{const all=ordered().map(r=>r.id),same=ordered().map(r=>r.id).filter(x=>!favIds().includes(x)),other=same[same.indexOf(id)+d];if(!other)return;const i=all.indexOf(id),j=all.indexOf(other);[all[i],all[j]]=[all[j],all[i]];order=all;keep('order',all)}render()}
+function enter(){const v=$('#v');if(cur===shownCur)return;shownCur=cur;v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')}
+function render(){if(cur==='__settings'){drawNav();drawMenu();enter();status();return}
+if(!L)return;const rs=L.remotes,has=id=>rs.some(r=>r.id===id);
+if(cur==='__input')cur=lastInput();
 if(cur!=='__home'&&!has(cur))cur=has(auto)?auto:has('present')?'present':rs[0]?rs[0].id:'__home';
-const nav=(id,name,icon)=>`<button data-go="${esc(id)}"${id===cur?' class="on" aria-current="page"':''}>${ic(icon)}${esc(name)}</button>`;
-$('#n').innerHTML=rs.filter(r=>r.fav).slice(0,4).map(r=>nav(r.id,r.name,iconFor(r))).join('')+nav('__home','All',GRID);
+if(cur!=='__home')editing=false;
+if(INPUT.includes(cur))localStorage.setItem('input',cur);else back=cur;
+drawNav();
 const r=rs.find(x=>x.id===cur);
-$('#v').innerHTML=r?`<div id="sg"></div><div class="sec">${esc(r.name)}</div>`+controlsHTML(r):`<div class="sec">All remotes</div><div class="g">${rs.map(x=>`<button class="card tile" data-go="${esc(x.id)}">${ic(iconFor(x),28)}<span>${esc(x.name)}</span></button>`).join('')}</div>`;
-suggest();
+$('#v').innerHTML=r?`<div id="sg"></div>`+controlsHTML(r):allHTML();
+enter();status();suggest();
 if($('#tp'))tpInit();
 if($('#ki'))kbInit();
 if($('#tl')){media();mediaInit();send({a:'ping',t:Date.now(),m:1})}}
@@ -182,9 +218,9 @@ if(e.inputType==='insertText'&&e.data){if(mods.size&&e.data.length===1)sendKey(e
 else if(e.inputType==='insertLineBreak')sendKey('enter');else if(e.inputType==='deleteContentBackward')sendKey('backspace');R()});
 k.addEventListener('compositionend',e=>{if(e.data)send({a:'type',text:e.data});R()})}
 function go(u){location.href=u}
-function pairCard(){const k=pairing,card=(h,b)=>{$('#v').innerHTML=`<div class="card"><div class="b">${h}</div><p class="m" style="margin:8px 0 0">${b}</p></div>`;$('#n').innerHTML=''};
+function pairCard(){const k=pairing,card=(h,b)=>{$('#v').innerHTML=`<div class="card"><div class="b">${h}</div><p class="m" style="margin:8px 0 0">${b}</p></div>`;cur='';drawNav();status()};
 if(k==='wait')card('Waiting for approval','On your computer, open Presenter Remote and choose Approve. The request expires after 2 minutes.');
-else if(k==='pin'||k==='badpin'){$('#v').innerHTML=`<div class="card"><div class="b">Enter the pairing PIN</div><p class="m" style="margin:8px 0 12px">${k==='badpin'?'That PIN isn’t right. ':''}The PIN is set in Presenter Remote on your computer, under Pairing.</p><input class="in" id="pn" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Pairing PIN"><button class="card b" id="pg" style="width:100%;margin-top:12px;background:#1F6FEB;color:#fff">Continue</button></div>`;$('#n').innerHTML='';
+else if(k==='pin'||k==='badpin'){$('#v').innerHTML=`<div class="card"><div class="b">Enter the pairing PIN</div><p class="m" style="margin:8px 0 12px">${k==='badpin'?'That PIN isn’t right. ':''}The PIN is set in Presenter Remote on your computer, under Pairing.</p><input class="in" id="pn" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Pairing PIN"><button class="card b" id="pg" style="width:100%;margin-top:12px;background:var(--accent);color:#fff">Continue</button></div>`;cur='';drawNav();
 $('#pg').onclick=()=>{PIN=$('#pn').value.trim();pairing='';conn()}}
 else if(k==='denied')card('Not approved','The computer didn’t approve this device. Scan the QR code again to try again.');
 else if(k==='blocked')card('Too many attempts','Wait a few minutes, then try again.');
@@ -209,14 +245,17 @@ if(m.pair){pairing=m.pair;status();pairCard()}
 if(m.paired){KEY=m.paired.key;localStorage.setItem('dkey',KEY);localStorage.removeItem('t');PT='';PIN='';pairing='';upsert({id:m.paired.hid,a:location.origin})}
 if(m.layout){L=m.layout;gpad=L.gpad||[];fapp=L.app||'';curHid=L.hid;upsert({id:L.hid,n:L.host,a:location.origin,alts:L.addrs});fails=0;pairing='';
 if(!synced){synced=true;lk=localStorage.lock||'';lkAt=Date.now();send({a:'lock',app:lk,sw})}else lk=L.lock||'';
-$('#hn').textContent=L.host;st='ok';everOk=true;follow(L.auto||'');render();status();if(!$('#mn').hidden)drawMenu()}
+st='ok';everOk=true;follow(L.auto||'');render();status();if(cur==='__settings')drawMenu()}
 if(m.pong){ms=Date.now()-m.pong;fapp=m.app;if(m.lock!==undefined&&Date.now()-lkAt>2500)lk=m.lock;mp=m.media||null;vo=m.vol||vo;st='ok';status();media();if(m.auto!==undefined&&L)follow(m.auto)}
 if(m.err)toast(m.err)};
 ws.onclose=e=>{ms=null;
 if(e.code===4401){if(KEY){localStorage.removeItem('dkey');KEY='';pairing='out'}else pairing='none';status();pairCard();return}
 if(e.code===4402||e.code===4403){status();pairCard();return}
 fails++;st='wait';status();if(fails>=3)findHost();rt=setTimeout(conn,1500)}}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t){cur=t.dataset.go;render();return}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t){cur=t.dataset.go==='__back'?back||'__home':t.dataset.go;if(!L&&cur!=='__settings'){shownCur='';pairCard()}else render();return}
+if(e.target.closest('[data-edit]')){editing=!editing;render();return}
+const fv=e.target.closest('[data-fav]');if(fv){toggleFav(fv.dataset.fav);return}
+const mv=e.target.closest('[data-mv]');if(mv){const[s,id,d]=mv.dataset.mv.split('|');move(s,id,+d);return}
 const m=e.target.closest('[data-m]');if(m){mods.has(m.dataset.m)?mods.delete(m.dataset.m):mods.add(m.dataset.m);modUI();return}
 const h=e.target.closest('[data-hk]');if(h){sendKey(h.dataset.hk);return}
 const s=e.target.closest('[data-sc]');if(s){shortcut(s.dataset.sc);return}
@@ -227,21 +266,19 @@ setInterval(()=>send({a:'ping',t:Date.now(),m:document.getElementById('tl')?1:0}
 function checkHosts(){hosts.forEach(h=>{if(h.id===curHid||!h.a)return;const el=document.querySelector(`[data-st="${h.id}"]`);if(!el)return;const c=new AbortController(),t=setTimeout(()=>c.abort(),1500);
 fetch(h.a+'/hello',{signal:c.signal}).then(r=>r.json()).then(j=>{el.textContent=j.hid===h.id?'Online':'Address changed'}).catch(()=>{el.textContent='Offline'}).finally(()=>clearTimeout(t))})}
 function addComputer(v){v=v.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v='http://'+v+(/:\d+/.test(v)?'':':8765');let u;try{u=new URL(v)}catch{toast('That doesn’t look like a link or an address.');return}go(u.origin+'/'+u.search+'#s='+b64e({h:hosts}))}
-function drawMenu(){const m=$('#mn'),keys=[...new Set([...(L?L.apps:[]),...(lk?[lk]:[])])];
+function drawMenu(){const m=$('#v'),keys=[...new Set([...(L?L.apps:[]),...(lk?[lk]:[])])];
 const opt=(v,t)=>`<button class="opt${lk===v?' on':''}" role="radio" aria-checked="${lk===v}" data-lock="${esc(v)}"><span>${esc(t)}</span>${lk===v?ic(P.check,18):''}</button>`;
 const hl=hosts.map(h=>`<div class="hrow"><button class="opt${h.id===curHid?' on':''}" data-host="${esc(h.id)}"><span>${esc(h.n||'Computer')}<br><span class="m" data-st="${esc(h.id)}">${h.id===curHid?'This computer':'Checking…'}</span></span>${h.id===curHid?ic(P.check,18):''}</button>${h.id===curHid?'':`<button class="rm" data-rm="${esc(h.id)}" aria-label="Remove ${esc(h.n||'computer')} from the list">${ic(P.x,18)}</button>`}</div>`).join('');
-m.innerHTML=`<div class="row"><div class="b" style="font-size:17px">Settings</div><button class="hb" id="mx" aria-label="Close settings">${ic(P.x)}</button></div>
-<div class="card"><div class="b">${L?esc(L.host):'Not connected'}</div><div class="m">${L?esc(L.os)+(ms==null?'':' · Latency '+ms+' ms'):''}</div></div>
+m.innerHTML=`<div class="card"><div class="b">${L?esc(L.host):'Not connected'}</div><div class="m">${L?esc(L.os)+(ms==null?'':' · Latency '+ms+' ms'):''}</div></div>
 <div class="sec">Computers</div>
 <div class="card list">${hl||'<div class="m" style="padding:8px">No computers saved yet.</div>'}</div>
-<div class="card"><div class="b">Add a computer</div><div class="m" style="margin:2px 0 10px">On the other computer, open Presenter Remote, go to Pairing, copy the link and paste it here.</div><input class="in" id="al" placeholder="Pairing link" aria-label="Pairing link or address" autocapitalize="off" autocorrect="off"><button class="card b" id="ab" style="width:100%;margin-top:10px;background:#262B35">Connect</button></div>
+<div class="card"><div class="b">Add a computer</div><div class="m" style="margin:2px 0 10px">On the other computer, open Presenter Remote, go to Pairing, copy the link and paste it here.</div><input class="in" id="al" placeholder="Pairing link" aria-label="Pairing link or address" autocapitalize="off" autocorrect="off"><button class="card b" id="ab" style="width:100%;margin-top:10px;background:var(--surface2)">Connect</button></div>
 <div class="sec">App lock</div>
 <div class="card list" role="radiogroup" aria-label="App lock">${opt('','Follow the front app')}${keys.map(k=>opt(k,nm(k))).join('')}</div>
 <label class="card row"><span><span class="b">Switch to the target app</span><br><span class="m">When an app’s remote, or a locked app, isn’t in front, bring it forward for each button, then switch back.</span></span><input type="checkbox" id="sw"${sw?' checked':''}></label>
 <div class="sec">Preferences</div>
 <label class="card row"><span class="b">Vibrate on tap</span><input type="checkbox" id="vb"${vib?' checked':''}></label>
-<button class="card b" id="fg" style="text-align:left;color:#FF9A9A">Forget this computer</button>`;
-$('#mx').onclick=()=>menu(false);
+<button class="card b" id="fg" style="text-align:left;color:var(--bad)">Forget this computer</button>`;
 $('#sw').onchange=e=>{sw=e.target.checked;localStorage.sw=sw?1:0;send({a:'lock',app:lk,sw})};
 $('#vb').onchange=e=>{vib=e.target.checked;localStorage.v=vib?1:0};
 $('#fg').onclick=()=>{localStorage.removeItem('dkey');localStorage.removeItem('t');hosts=hosts.filter(x=>x.id!==curHid);saveHosts();location.reload()};
@@ -250,9 +287,7 @@ m.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>setLock(b.dataset.loc
 m.querySelectorAll('[data-host]').forEach(b=>b.onclick=()=>{const h=hosts.find(x=>x.id===b.dataset.host);if(h&&h.id!==curHid&&h.a)go(h.a+'/#s='+b64e({h:hosts}))});
 m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{hosts=hosts.filter(x=>x.id!==b.dataset.rm);saveHosts();drawMenu()});
 checkHosts()}
-function menu(open){$('#mn').hidden=$('#mb').hidden=!open;if(!open){$('#hm').focus();return}drawMenu();$('#mx').focus()}
-$('#hm').onclick=()=>menu(true);$('#mb').onclick=()=>menu(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#mn').hidden)menu(false)});
+document.addEventListener('touchstart',()=>{},{passive:true});
 status();
 conn();
 </script>

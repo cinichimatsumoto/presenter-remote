@@ -51,7 +51,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 <div class="w">
 <nav class="sb" aria-label="Sections">
 <div class="b" style="font-size:16px;padding:0 14px 16px">Presenter Remote</div>
-<button data-s="0">Remotes</button><button data-s="1">Devices</button><button data-s="2">Soundboard</button><button data-s="3">Pairing</button><button data-s="4">Updates</button>
+<button data-s="0">Remotes</button><button data-s="1">Devices</button><button data-s="2">Soundboard</button><button data-s="3">Pairing</button><button data-s="5">Integrations</button><button data-s="4">Updates</button>
 <div class="m" id="stx" style="margin-top:auto;padding:0 14px"></div>
 </nav>
 <main class="mn">
@@ -62,7 +62,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;pad
 </div>
 <script>
 const $=s=>document.querySelector(s),H=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},BUILT=['present','general','media','mouse','keyboard','sounds'],TYPES={button:'Button',slides:'Slide buttons',media:'Media controls',touchpad:'Touchpad',keybar:'Keyboard and keys',sounds:'Sound grid',label:'Label',divider:'Divider'};
+const NAMES={next:'Next slide',prev:'Previous slide',blackout:'Blackout',start:'Start slideshow',stop:'Stop slideshow'},BUILT=['present','general','media','mouse','keyboard','sounds'],TYPES={obs:'OBS live panel',button:'Button',slides:'Slide buttons',media:'Media controls',touchpad:'Touchpad',keybar:'Keyboard and keys',sounds:'Sound grid',label:'Label',divider:'Divider'};
 let C,info={phones:0,seen:[],online:[]},sec=0,sel='general',dirty=false;
 async function api(p,o){const r=await fetch(p,o);if(!r.ok){let m=await r.text();try{m=JSON.parse(m).error||m}catch{}throw new Error(m)}return r.json()}
 const J={'Content-Type':'application/json','X-Admin':'1'},msg=s=>{const e=$('#smsg');if(e)e.textContent=s};
@@ -140,11 +140,16 @@ if(t.id==='axo'){try{await api('/admin/permissions/open',{method:'POST',headers:
 else if(t.dataset.pid!==undefined){try{await api('/admin/pair/decide',{method:'POST',headers:J,body:JSON.stringify({id:t.dataset.pid,ok:t.dataset.ok==='1'})})}catch(er){}}
 try{const d=await api('/admin/data');info.access=d.access;info.pending=d.pending;info.online=d.online;info.phones=d.phones}catch(er){}
 stat();if(sec===1)draw()});
-const TI=['Remotes','Devices','Soundboard','Pairing','Updates'],SU=['Each remote is a screen on the phone. App remotes open automatically when their app is in front.','Rename devices and choose which remotes each one shows. Removing a device signs it out.','Add sounds that any paired phone can play through this computer.','Connect a phone or tablet on the same Wi-Fi network.','Keep Presenter Remote current. Your settings and sounds are preserved.'];
+const TI=['Remotes','Devices','Soundboard','Pairing','Updates','Integrations'],SU=['Each remote is a screen on the phone. App remotes open automatically when their app is in front.','Rename devices and choose which remotes each one shows. Removing a device signs it out.','Add sounds that any paired phone can play through this computer.','Connect a phone or tablet on the same Wi-Fi network.','Keep Presenter Remote current. Your settings and sounds are preserved.','Live controls for apps that offer them.'];
 function axBanner(){return info.access===false?`<div class="card" style="border:1px solid var(--warn);background:var(--warn-bg)"><div class="b">Allow Presenter Remote to control this Mac</div><div class="m sub">Until you do, phones can’t press keys or move the mouse.</div><ol class="m" style="margin:0 0 12px;padding-left:18px"><li>Click Open System Settings.</li><li>Turn on Presenter Remote under Accessibility. If it is already on, or you just installed an update, select it, click − to remove it, then add it again with +.</li><li>Click Check again. If keys still don’t arrive, quit and reopen Presenter Remote.</li></ol><div class="row" style="margin:0"><button class="btn" id="axo">Open System Settings</button><button class="btn alt" id="axc">Check again</button></div></div>`:''}
 function pendBanner(){return (info.pending||[]).map(p=>`<div class="card" style="border:1px solid var(--accent);background:var(--accent-soft)"><div class="b">${H(p.name)} wants to connect</div><div class="m sub">Approve only if you started this on your own phone or tablet. Network address: ${H(p.ip)}.</div><div class="row" style="margin:0"><button class="btn" data-pid="${H(p.id)}" data-ok="1">Approve</button><button class="btn alt" data-pid="${H(p.id)}" data-ok="0">Deny</button></div></div>`).join('')}
 function stat(){$('#axb').innerHTML=pendBanner()+axBanner();const n=info.phones||0;$('#stx').innerHTML=`<span class="chip"><span class="dot"></span>Running</span><br>${n} device${n===1?'':'s'} connected<br>Front app: ${info.app?H(info.app):'unknown'}`}
-function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secRemotes,secDevices,secSounds,secPairing,secUpdates][sec]();stat()}
+function secApps(){const o=C.obs||{},f=(k,label,type,extra)=>`<label style="display:block;margin-bottom:10px"><div class="m" style="margin-bottom:4px">${label}</div><input data-obs="${k}" type="${type}" value="${H(o[k]??'')}" ${extra||''} style="max-width:280px"></label>`;
+return `<div class="card"><div class="b">OBS Studio</div><div class="m sub">Shows your scenes, recording, streaming and microphones on the phone, live.</div>
+<ol class="m" style="margin:0 0 14px;padding-left:18px"><li>In OBS, open Tools > WebSocket Server Settings and tick Enable WebSocket server.</li><li>Click Show Connect Info and copy the server password into the field below.</li><li>Under Remotes, add the OBS Studio template (or add an “OBS live panel” control to your own remote).</li></ol>
+${f('password','Server password','password','autocomplete="off"')}${f('port','Server port','number','min="1" max="65535"')}${f('screen','Screen number for the program projector (1 is usually your main screen)','number','min="1" max="8"')}
+<div class="row"><button class="btn alt" id="obst">Test connection</button><span class="m" id="obsm" role="status"></span></div></div>`}
+function draw(){document.querySelectorAll('.sb [data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===sec));$('#ttl').textContent=TI[sec];$('#sub').textContent=SU[sec];$('#c').innerHTML=[secRemotes,secDevices,secSounds,secPairing,secUpdates,secApps][sec]();stat()}
 function addRemote(name,match){const id='r'+Date.now().toString(36);C.remotes.push({id,name,match,keys:{},fav:false,global:true,controls:[]});sel=id;mark();draw()}
 const newId=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -160,6 +165,7 @@ const move=(l,i,d)=>{const j=i+d;if(j>=0&&j<l.length){[l[i],l[j]]=[l[j],l[i]];ma
 async function load(){info=await api('/admin/data');C=info.cfg;C.global_pad=C.global_pad||[];if(sel!=='__global'&&!rem())sel='general';draw()}
 const c=$('#c');
 c.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+if(d.obs!==undefined){C.obs[d.obs]=t.type==='number'?+t.value:t.value;mark();return}
 if(d.key!==undefined){const v=t.value.trim(),k=keysOf();if(v||sel==='general')k[d.key]=v;else delete k[d.key]}
 else if(d.pl!==undefined)listOf(t)[d.pl].label=t.value;
 else if(d.pv!==undefined){const b=listOf(t)[d.pv];b[PT.find(x=>x in b)||'keys']=t.value}
@@ -184,6 +190,7 @@ else if(t.id==='addact'){const n=$('#newact').value.trim().toLowerCase().replace
 else if(d.pd!==undefined){listOf(t).splice(+d.pd,1);mark()}
 else if(d.up!==undefined)move(listOf(t),+d.up,-1);
 else if(d.down!==undefined)move(listOf(t),+d.down,1);
+else if(t.id==='obst'){$('#obsm').textContent='Connecting…';try{const x=await api('/admin/obs/test',{method:'POST',headers:J,body:JSON.stringify(C.obs)});$('#obsm').textContent='Connected to OBS '+x.version}catch(er){$('#obsm').textContent=er.message}return}
 else if(t.id==='addg'){C.global_pad.push({label:'New button',keys:''});mark()}
 else if(t.id==='addc'){const k=$('#addt').value;rem().controls.push(k==='button'?{type:k,label:'New button',keys:''}:k==='label'?{type:k,text:''}:{type:k});mark()}
 else if(d.dr!==undefined){delete C.devices[d.dr];mark()}

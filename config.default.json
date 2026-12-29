@@ -110,5 +110,10 @@
       ]
     }
   ],
-  "hide_default": []
+  "hide_default": [],
+  "obs": {
+    "port": 4455,
+    "password": "",
+    "screen": 2
+  }
 }

@@ -65,6 +65,13 @@ Everything is organized into **remotes**. A remote is one screen on the phone. P
 
 Settings from earlier versions are converted to remotes on first start; a copy of the old file is kept as `config.backup.json`.
 
+## OBS live panel
+1. In OBS (version 28 or later): Tools > WebSocket Server Settings > Enable WebSocket server, then Show Connect Info to copy the password.
+2. In Presenter Remote: Integrations > paste the password > Test connection > Save.
+3. In Remotes, add the **OBS Studio** template (or add an "OBS live panel" control to your own remote).
+
+The phone shows your scenes (highlighting the live one; in Studio Mode a tap previews and **Transition** takes it), recording and streaming with their timers, your desktop and mic audio with mute, and a button that shows the program on a second screen. Starting or ending a stream and stopping a recording need a second tap. OBS can't close that projector itself, so Presenter Remote closes its window (Windows, if OBS runs in English) or presses Esc in OBS (macOS).
+
 ## Security and finding your computer
 - Each phone gets its own key when it is paired and keeps it. The pairing link is only used to ask to join: a new device has to be approved in the settings window (a banner appears, and a notification if the window is closed), and optionally needs a PIN (5 wrong PINs block that address for 5 minutes). "Generate new link" replaces the QR code and link; paired phones stay connected. Removing a device under Devices signs it out, and it must be approved again to return.
 - If the computer's address on your Wi-Fi changes, the phone page notices it lost the connection, looks for the computer on the same network and reconnects by itself. The computer also announces a stable name (`presenter-xxxxxx.local`), shown under Pairing, which suits bookmarks and works on iPhone, iPad and most computers but not on some Android phones.

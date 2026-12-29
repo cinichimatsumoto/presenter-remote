@@ -10,6 +10,7 @@ from aiohttp import web, WSMsgType
 from pynput.keyboard import Controller as Keyboard, Key
 from pynput.mouse import Controller as Mouse, Button
 
+import obs
 import updater
 from version import VERSION
 
@@ -84,9 +85,7 @@ def templates():
               b("Forward 10 s", "cmd+ctrl+right" if mac else "alt+right"), b("Volume up", mod + "+up"), b("Volume down", mod + "+down"), b("Mute", "m")]),
            t("spotify", "Spotify", ["spotify"],
              [media, b("Shuffle", "alt+s" if mac else "ctrl+s"), b("Repeat", "alt+r" if mac else "ctrl+r"), b("Like", "alt+shift+b"), b("Search", mod + "+k")]),
-           t("obs", "OBS Studio", ["obs", "obs64"],
-             [{"type": "label", "text": "Set the same keys in OBS > Settings > Hotkeys"}] +
-             [b(label, f"ctrl+alt+{key}") for label, key in (("Scene 1", "1"), ("Scene 2", "2"), ("Scene 3", "3"), ("Scene 4", "4"), ("Record", "r"), ("Stream", "s"), ("Mute mic", "m"))])]
+           t("obs", "OBS Studio", ["obs", "obs64"], [{"type": "obs"}])]
     if mac:
         out.insert(1, t("keynote", "Keynote", ["keynote"], [slides, b("Play slideshow", "cmd+alt+p"), b("Black screen", "b"), b("White screen", "w"), b("End show", "esc")], show))
     return out
@@ -141,6 +140,7 @@ def load():
         changed = True
     cfg.setdefault("keys", {})
     cfg.setdefault("hide_default", [])
+    cfg.setdefault("obs", {"port": 4455, "password": "", "screen": 2})
     if not any(r["id"] == "keyboard" for r in cfg["remotes"]):
         add_keyboard(cfg)
         changed = True
@@ -175,7 +175,7 @@ def clean(d, old):
             return {"type": kind, **button(c)}
         if kind == "label":
             return {"type": kind, "text": str(c.get("text", ""))[:60]}
-        return {"type": kind} if kind in ("slides", "media", "touchpad", "keybar", "sounds", "divider") else None
+        return {"type": kind} if kind in ("slides", "media", "touchpad", "keybar", "sounds", "obs", "divider") else None
 
     remotes = {}
     for r in d.get("remotes", []):
@@ -191,7 +191,10 @@ def clean(d, old):
     hide = lambda l: [i for i in map(safe_id, l) if i in remotes]
     snd = {s["id"]: s for s in old["sounds"]}
     pin = "".join(c for c in str(d.get("pin", "")) if c.isdigit())[:8]
-    return {"port": old["port"], "token": old["token"], "host_id": old["host_id"], "pin": pin if len(pin) >= 4 else "",
+    o = d.get("obs") or old.get("obs") or {}
+    number = lambda v, fallback, top: int(v) if str(v).isdigit() and 0 < int(v) <= top else fallback
+    return {"obs": {"port": number(o.get("port"), 4455, 65535), "password": str(o.get("password", ""))[:128], "screen": number(o.get("screen"), 2, 8)},
+            "port": old["port"], "token": old["token"], "host_id": old["host_id"], "pin": pin if len(pin) >= 4 else "",
             "require_approval": bool(d.get("require_approval", old.get("require_approval", True))),
             "auto_update": bool(d.get("auto_update", old.get("auto_update", True))),
             "keys": keys(d.get("keys", {})), "remotes": list(remotes.values()), "hide_default": hide(d.get("hide_default", [])),
@@ -477,7 +480,38 @@ def mac_vol(set_to=None):
     return {"v": int(v), "m": m == "true"}
 
 
-STATE, BG, _want = {"media": None, "vol": None}, set(), 0.0
+STATE, BG, _want, _want_obs, _obs = {"media": None, "vol": None, "obs": None}, set(), 0.0, 0.0, None
+
+
+def close_projector_sync():
+    """OBS can't close a projector through its WebSocket, so close the window on this computer."""
+    if OS == "Windows":
+        import ctypes
+        u, found = ctypes.windll.user32, False
+        for handle, name in win_windows():
+            if name in ("obs64", "obs"):
+                title = ctypes.create_unicode_buffer(256)
+                u.GetWindowTextW(handle, title, 256)
+                if "projector" in title.value.lower():
+                    u.PostMessageW(handle, 0x0010, 0, 0)  # WM_CLOSE
+                    found = True
+        if not found:
+            raise RuntimeError("No OBS projector window was found. Close it with Esc on the computer.")
+    elif OS == "Darwin":
+        if ax_trusted() is False:
+            raise RuntimeError(AX_MSG)
+        run_in("obs", press, "esc")
+
+
+def obs_panel():
+    global _obs
+    if _obs is None:
+        _obs = obs.OBS(lambda: load()["obs"], lambda: asyncio.to_thread(close_projector_sync))
+    return _obs
+
+
+async def update_obs():
+    STATE["obs"] = await obs_panel().state()
 
 
 async def safe(c):
@@ -500,8 +534,13 @@ async def update_state():
 async def poller(app):  # runs beside the server; only works while a phone has the Media tab open
     async def loop():
         while True:
+            jobs = []
             if CLIENTS and time.time() - _want < 6 and not _vol["busy"]:
-                await update_state()
+                jobs.append(update_state())
+            if CLIENTS and time.time() - _want_obs < 6:
+                jobs.append(update_obs())
+            if jobs:
+                await asyncio.gather(*jobs, return_exceptions=True)
             await asyncio.sleep(1.5)
     task = asyncio.create_task(loop())
     yield
@@ -722,7 +761,7 @@ async def run_button(b, cfg, ws, remote=None):
 
 
 async def act(d, ws, cfg):
-    global _want
+    global _want, _want_obs
     a = d.get("a")
     if (a in INPUT or a in cfg["keys"]) and ax_trusted() is False:
         raise RuntimeError(AX_MSG)
@@ -734,7 +773,13 @@ async def act(d, ws, cfg):
         media, vol = await media_state()
         hide = set(cfg["devices"].get(CLIENTS.get(ws), {}).get("hide", []))
         auto = remote_for([r for r in cfg["remotes"] if r["id"] not in hide], l["app"] if l else fa)
-        await ws.send_json({"pong": d["t"], "app": fa, "lock": l["app"] if l else "", "auto": auto["id"] if auto else "", "media": media, "vol": vol})
+        reply = {"pong": d["t"], "app": fa, "lock": l["app"] if l else "", "auto": auto["id"] if auto else "", "media": media, "vol": vol}
+        if d.get("o"):  # the phone is showing an OBS panel
+            _want_obs = time.time()
+            if STATE["obs"] is None:
+                await update_obs()
+            reply["obs"] = STATE["obs"]
+        await ws.send_json(reply)
     elif a == "lock":
         did, app = CLIENTS.get(ws), str(d.get("app", "")).strip().lower()[:60]
         SW[did] = bool(d.get("sw", True))
@@ -770,6 +815,12 @@ async def act(d, ws, cfg):
             c = remote["controls"][int(d["i"])]
             if c["type"] == "button":
                 await run_button(c, cfg, ws, remote)
+    elif a == "obs":
+        if any(c["type"] == "obs" for r in cfg["remotes"] for c in r["controls"]):
+            try:
+                await obs_panel().do(str(d.get("op")), d.get("name"))
+            finally:
+                await update_obs()
     elif a == "gpad":
         await run_button(cfg["global_pad"][int(d["i"])], cfg, None)
     elif a == "sound":
@@ -1078,6 +1129,19 @@ async def a_export(req):
 
 
 @local
+async def a_obs_test(req):
+    d = await req.json()
+    port = int(d.get("port") or 4455) if str(d.get("port") or "4455").isdigit() else 4455
+    probe = obs.OBS(lambda: {"port": port, "password": str(d.get("password", "")), "screen": 2})
+    try:
+        return web.json_response({"version": await probe.version()})
+    except RuntimeError as e:
+        return bad(str(e))
+    finally:
+        await probe.close()
+
+
+@local
 async def a_newtoken(req):
     cfg = load()
     cfg["token"] = secrets.token_urlsafe(12)
@@ -1091,7 +1155,7 @@ def build():
     app.cleanup_ctx.append(upd_loop)
     app.add_routes([web.get("/ws", ws_handler), web.get("/", phone_page), web.get("/admin", a_page), web.get("/admin/data", a_data),
                     web.get("/admin/qr.svg", a_qr), web.post("/admin/config", a_config), web.post("/admin/sound/upload", a_upload), web.post("/admin/sound/link", a_link),
-                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken), web.post("/admin/export", a_export), web.post("/admin/pair/decide", a_decide), web.get("/hello", hello), web.post("/admin/permissions/open", a_perm_open),
+                    web.post("/admin/sound/play", a_play), web.post("/admin/newtoken", a_newtoken), web.post("/admin/obs/test", a_obs_test), web.post("/admin/export", a_export), web.post("/admin/pair/decide", a_decide), web.get("/hello", hello), web.post("/admin/permissions/open", a_perm_open),
                     web.get("/admin/update", a_upd), web.post("/admin/update/check", a_upd_check), web.post("/admin/update/install", a_upd_install)])
     return app
 

@@ -67,6 +67,8 @@ input[type=checkbox]{width:44px;height:24px;accent-color:var(--accent);flex:none
 .in{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 12px;font:inherit;user-select:text;-webkit-user-select:text}
 .dv{height:1px;background:var(--line);flex:none}.sug{border:0;border-radius:14px;background:var(--accent-soft);color:var(--accent-text);min-height:44px;font-weight:600;width:100%;flex:none}#sg:empty{display:none}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--text);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:13px;z-index:7;max-width:90vw;text-align:center;animation:in .2s ease-out}
+.g button.live{background:var(--accent);color:#fff}.g button.pre{box-shadow:inset 0 0 0 2px var(--accent)}.g button.rec{background:var(--bad);color:var(--bg)}.g button.off{background:var(--warn-bg);color:var(--warn)}.g button.live .m,.g button.rec .m,.g button.off .m{color:inherit}
+#obs{display:flex;flex-direction:column;gap:14px;flex:none}
 </style>
 </head>
 <body>
@@ -121,8 +123,9 @@ const b=$('#lkb');b.innerHTML=ic(lk?P.lock:P.unlock);b.classList.toggle('on',!!l
 function setLock(a){lk=a;localStorage.lock=a;lkAt=Date.now();send({a:'lock',app:a,sw});status();if(cur==='__settings')drawMenu()}
 $('#lkb').onclick=()=>{if(lk)setLock('');else if(fapp)setLock(fapp);else toast('No app detected yet. Bring an app to the front on your computer first.')};
 const grid=(arr,a)=>`<div class="g">${arr.map((l,i)=>`<button class="card" data-a="${a}" data-i="${i}">${esc(l)}</button>`).join('')}</div>`;
-const iconFor=r=>{if(r.id==='keyboard')return P.kbd;const k=r.controls.map(c=>c.type);return k.includes('slides')?P.play:k.includes('media')?P.media:k.includes('touchpad')?P.mouse:k.includes('keybar')?P.kbd:k.includes('sounds')?P.snd:P.pad};
+const iconFor=r=>{if(r.id==='keyboard')return P.kbd;const k=r.controls.map(c=>c.type);if(k.includes('obs'))return '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>';return k.includes('slides')?P.play:k.includes('media')?P.media:k.includes('touchpad')?P.mouse:k.includes('keybar')?P.kbd:k.includes('sounds')?P.snd:P.pad};
 function block(type,r){const id=esc(r.id);return{
+obs:'<div id="obs"></div>',
 slides:`<div class="pr"><button data-a="prev" data-r="${id}" aria-label="Previous slide">${ic(P.l,88)}</button><button class="nx" data-a="next" data-r="${id}" aria-label="Next slide">${ic(P.r,88)}</button></div>`,
 media:`<div class="card"><div class="b" id="nw" style="min-height:20px"></div><input type="range" id="tl" min="0" max="0" step="1" value="0" aria-label="Playback position" style="margin-top:8px"><div class="row m"><span id="te">0:00</span><span id="td">0:00</span></div></div>
 <div class="mid"><button class="rb" style="width:80px;height:80px" data-a="media" data-k="prev" aria-label="Previous track">${ic(P.pv,32)}</button><button class="rb" id="pp" style="width:112px;height:112px;background:var(--accent);color:#fff" data-a="media" data-k="playpause" aria-label="Play or pause"></button><button class="rb" style="width:80px;height:80px" data-a="media" data-k="next" aria-label="Next track">${ic(P.nx,32)}</button></div>
@@ -190,7 +193,22 @@ $('#v').innerHTML=r?`<div id="sg"></div>`+controlsHTML(r):allHTML();
 enter();status();suggest();
 if($('#tp'))tpInit();
 if($('#ki'))kbInit();
-if($('#tl')){media();mediaInit();send({a:'ping',t:Date.now(),m:1})}}
+if($('#tl')){media();mediaInit();send({a:'ping',t:Date.now(),m:1})}
+if($('#obs')){obsDraw();send({a:'ping',t:Date.now(),o:1})}}
+let ob=null,obKey='',arm='';
+function obsDraw(){const e=$('#obs');if(!e)return;const key=JSON.stringify(ob)+arm;if(e.innerHTML&&key===obKey)return;obKey=key;
+if(!ob){e.innerHTML='<div class="card m">Connecting to OBS…</div>';return}
+if(!ob.ok){e.innerHTML=`<div class="card"><div class="b">OBS isn’t connected</div><p class="m" style="margin:8px 0 0">${esc(ob.error)}</p></div>`;return}
+const tile=(op,name,html,cls)=>`<button class="card ${cls||''}" data-obs="${op}" data-name="${esc(name)}" aria-pressed="${cls==='live'||cls==='rec'}">${html}</button>`;
+const out=(op,on,time,start,stop,again)=>tile(op,'',arm===op?`Tap again to ${again}`:`<span>${on?stop:start}${on?`<br><span class="m">${esc(time)}</span>`:''}</span>`,on?'rec':'');
+e.innerHTML=`<div class="sec">Scenes${ob.studio?' · tap to preview':''}</div><div class="g">${ob.scenes.map(s=>tile('scene',s,esc(s),s===ob.program?'live':s===ob.preview?'pre':'')).join('')}</div>
+${ob.studio?`<button class="card b" data-obs="transition">Transition${ob.preview?' to '+esc(ob.preview):''}</button>`:''}
+<div class="sec">Output</div><div class="g">${out('record',ob.record.on,ob.record.time,'Start recording','Stop recording','stop recording')}${out('stream',ob.stream.on,ob.stream.time,'Start stream','End stream',ob.stream.on?'end the stream':'go live')}</div>
+${ob.audio.length?`<div class="sec">Audio</div><div class="g">${ob.audio.map(a=>tile('mute',a.name,`<span>${esc(a.name)}<br><span class="m">${a.muted?'Muted':'On'}</span></span>`,a.muted?'off':'')).join('')}</div>`:''}
+<button class="card b" data-obs="projector">${ob.projector?'Close program projector':'Show program on screen '+ob.screen}</button>`}
+function obsTap(op,name){if(!ob||!ob.ok)return;const risky=op==='stream'||(op==='record'&&ob.record.on);
+if(risky&&arm!==op){arm=op;obsDraw();setTimeout(()=>{if(arm===op){arm='';obsDraw()}},3000);return}
+arm='';send({a:'obs',op,name});setTimeout(()=>send({a:'ping',t:Date.now(),o:1}),600)}
 function tpInit(){const e=$('#tp'),a={x:0,y:0,s:0};let s=null,last=0,drag=false,ht;
 e.ontouchstart=v=>{v.preventDefault();const n=v.touches.length,f=v.touches[0];
 if(!s){s={max:n,x:f.clientX,y:f.clientY,t:Date.now(),mv:0,dt:n===1&&Date.now()-last<300};
@@ -246,7 +264,7 @@ if(m.paired){KEY=m.paired.key;localStorage.setItem('dkey',KEY);localStorage.remo
 if(m.layout){L=m.layout;gpad=L.gpad||[];fapp=L.app||'';curHid=L.hid;upsert({id:L.hid,n:L.host,a:location.origin,alts:L.addrs});fails=0;pairing='';
 if(!synced){synced=true;lk=localStorage.lock||'';lkAt=Date.now();send({a:'lock',app:lk,sw})}else lk=L.lock||'';
 st='ok';everOk=true;follow(L.auto||'');render();status();if(cur==='__settings')drawMenu()}
-if(m.pong){ms=Date.now()-m.pong;fapp=m.app;if(m.lock!==undefined&&Date.now()-lkAt>2500)lk=m.lock;mp=m.media||null;vo=m.vol||vo;st='ok';status();media();if(m.auto!==undefined&&L)follow(m.auto)}
+if(m.pong){ms=Date.now()-m.pong;fapp=m.app;if(m.lock!==undefined&&Date.now()-lkAt>2500)lk=m.lock;mp=m.media||null;vo=m.vol||vo;st='ok';status();media();if(m.obs!==undefined){ob=m.obs;obsDraw()}if(m.auto!==undefined&&L)follow(m.auto)}
 if(m.err)toast(m.err)};
 ws.onclose=e=>{ms=null;
 if(e.code===4401){if(KEY){localStorage.removeItem('dkey');KEY='';pairing='out'}else pairing='none';status();pairCard();return}
@@ -259,10 +277,11 @@ const mv=e.target.closest('[data-mv]');if(mv){const[s,id,d]=mv.dataset.mv.split(
 const m=e.target.closest('[data-m]');if(m){mods.has(m.dataset.m)?mods.delete(m.dataset.m):mods.add(m.dataset.m);modUI();return}
 const h=e.target.closest('[data-hk]');if(h){sendKey(h.dataset.hk);return}
 const s=e.target.closest('[data-sc]');if(s){shortcut(s.dataset.sc);return}
+const o=e.target.closest('[data-obs]');if(o){if(vib&&navigator.vibrate)navigator.vibrate(12);obsTap(o.dataset.obs,o.dataset.name);return}
 const b=e.target.closest('[data-a]');if(b)fire(b)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))conn()});
 setInterval(()=>{if(mp&&mp.playing&&mp.dur&&!dg.tl){mp.pos=Math.min(mp.dur,mp.pos+.5);media()}},500);
-setInterval(()=>send({a:'ping',t:Date.now(),m:document.getElementById('tl')?1:0}),2000);
+setInterval(()=>send({a:'ping',t:Date.now(),m:document.getElementById('tl')?1:0,o:document.getElementById('obs')?1:0}),2000);
 function checkHosts(){hosts.forEach(h=>{if(h.id===curHid||!h.a)return;const el=document.querySelector(`[data-st="${h.id}"]`);if(!el)return;const c=new AbortController(),t=setTimeout(()=>c.abort(),1500);
 fetch(h.a+'/hello',{signal:c.signal}).then(r=>r.json()).then(j=>{el.textContent=j.hid===h.id?'Online':'Address changed'}).catch(()=>{el.textContent='Offline'}).finally(()=>clearTimeout(t))})}
 function addComputer(v){v=v.trim();if(!v)return;if(!/^https?:\/\//i.test(v))v='http://'+v+(/:\d+/.test(v)?'':':8765');let u;try{u=new URL(v)}catch{toast('That doesn’t look like a link or an address.');return}go(u.origin+'/'+u.search+'#s='+b64e({h:hosts}))}
